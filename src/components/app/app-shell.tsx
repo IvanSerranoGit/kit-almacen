@@ -11,6 +11,7 @@ import { GuideSheet } from "@/components/app/guide-sheet";
 import { KardexSheet } from "@/components/app/kardex-sheet";
 import { MobileTabBar } from "@/components/app/mobile-tab-bar";
 import { ResetDialog } from "@/components/app/reset-dialog";
+import { TourBar } from "@/components/app/tour-bar";
 import { TopBar } from "@/components/app/top-bar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
@@ -42,6 +43,7 @@ export function AppShell({ role: roleKey, children }: { role: RoleKey; children:
           tabIndex={-1}
           className="w-full max-w-7xl flex-1 px-4 pt-5 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none has-data-[slot=page-action-bar]:pb-[calc(11.5rem+env(safe-area-inset-bottom))] md:px-6 md:pt-7 md:pb-12 md:has-data-[slot=page-action-bar]:pb-12 lg:px-8"
         >
+          <TourBar />
           {children}
         </div>
       </SidebarInset>

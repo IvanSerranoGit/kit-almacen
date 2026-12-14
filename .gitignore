@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# descargas de prueba de las revisiones
+qa/**/descarga_*

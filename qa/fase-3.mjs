@@ -14,7 +14,8 @@ const visible = async (locator, message, timeout = 4000) => {
   }
 };
 const undo = async (page, tag) => {
-  await page.getByRole("button", { name: "Deshacer" }).last().click();
+  // El aviso de enfrente es el vigente; los anteriores quedan ocultos detrás.
+  await page.locator("[data-sonner-toast][data-front=true]").getByRole("button", { name: "Deshacer" }).click();
   await visible(page.getByText("Se deshizo el último registro"), `${tag}: deshacer no avisó`);
 };
 

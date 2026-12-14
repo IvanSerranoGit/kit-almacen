@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { SearchX } from "lucide-react";
 import { MOVEMENT_LABEL } from "@/lib/activity";
-import { AREAS, AREA_BY_KEY, ITEM_BY_SKU, START, SUPPLIER_BY_KEY, TODAY, WAREHOUSE_BY_KEY, isoDate, type AreaKey, type Movement, type MovementType, type WarehouseKey } from "@/lib/engine";
+import { AREAS, AREA_BY_KEY, ITEM_BY_SKU, START, SUPPLIER_BY_KEY, TODAY, WAREHOUSES, WAREHOUSE_BY_KEY, isoDate, type AreaKey, type Movement, type MovementType, type WarehouseKey } from "@/lib/engine";
 import { formatDay, formatMinute, formatMoney, formatMoneyExact, formatNumber, unitOf } from "@/lib/format";
 import { useSnapshot } from "@/lib/store";
 import { useUi } from "@/lib/ui-store";
@@ -33,7 +33,15 @@ const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
 ];
 
 /** De dónde viene o a dónde va el movimiento. */
-function counterpart(m: Movement, here: WarehouseKey): string {
+function counterpart(m: Movement, here?: WarehouseKey): string {
+  // En la vista de red cada renglón dice en qué almacén ocurrió.
+  if (!here) {
+    const place = WAREHOUSE_BY_KEY[m.warehouse].shortName;
+    if (m.type === "ENV") return `Central a ${WAREHOUSE_BY_KEY[m.dest!].shortName}`;
+    if (m.area) return `${place} · ${AREA_BY_KEY[m.area].name}`;
+    if (m.supplier) return `${place} · ${SUPPLIER_BY_KEY[m.supplier].name}`;
+    return place;
+  }
   if (m.type === "ENV") return m.dest === here ? "salió del central" : `a ${WAREHOUSE_BY_KEY[m.dest!].shortName}`;
   if (m.area) return AREA_BY_KEY[m.area].name;
   if (m.type === "RCU" || m.type === "DIF") return "del central";
@@ -42,7 +50,7 @@ function counterpart(m: Movement, here: WarehouseKey): string {
 }
 
 const columns = createColumns<Movement>();
-const columnsFor = (here: WarehouseKey) => columns.columns([
+const columnsFor = (here?: WarehouseKey) => columns.columns([
   columns.accessor("day", {
     header: "Fecha",
     enableSorting: false,
@@ -90,9 +98,15 @@ const columnsFor = (here: WarehouseKey) => columns.columns([
 ]);
 
 /** Movimientos (kardex) de un almacén: un renglón por lote, con filtros y páginas. */
-export function MovementsScreen({ warehouse: key }: { warehouse: WarehouseKey }) {
+type WarehouseFilter = WarehouseKey | "all";
+const WAREHOUSE_OPTIONS: { value: WarehouseFilter; label: string }[] = [{ value: "all", label: "Todos" }, ...WAREHOUSES.map((w) => ({ value: w.key, label: w.shortName }))];
+
+/** Movimientos de un almacén, o de toda la red si no se indica uno. */
+export function MovementsScreen({ warehouse: key }: { warehouse?: WarehouseKey }) {
   const { S } = useSnapshot();
-  const warehouse = WAREHOUSE_BY_KEY[key];
+  const warehouse = key ? WAREHOUSE_BY_KEY[key] : null;
+  const scope = warehouse?.name ?? "toda la red";
+  const [place, setPlace] = useState<WarehouseFilter>("all");
   const openDocument = useUi((state) => state.openDocument);
   const [query, setQuery] = useState("");
   const [type, setType] = useState<TypeFilter>("all");
@@ -105,7 +119,7 @@ export function MovementsScreen({ warehouse: key }: { warehouse: WarehouseKey })
 
   const areaOptions: { value: AreaFilter; label: string }[] = [
     { value: "all", label: "Todas" },
-    ...AREAS.filter((a) => warehouse.areas.includes(a.key)).map((a) => ({ value: a.key, label: a.name })),
+    ...AREAS.filter((a) => !warehouse || warehouse.areas.includes(a.key)).map((a) => ({ value: a.key, label: a.name })),
   ];
 
   const rows = useMemo(() => {
@@ -115,7 +129,7 @@ export function MovementsScreen({ warehouse: key }: { warehouse: WarehouseKey })
     return S.movements
       .filter(
         (m) =>
-          (m.warehouse === key || m.dest === key) &&
+          (key ? m.warehouse === key || m.dest === key : place === "all" || m.warehouse === place || m.dest === place) &&
           (type === "all" || m.type === type) &&
           (area === "all" || m.area === area) &&
           m.day >= d1 &&
@@ -124,7 +138,7 @@ export function MovementsScreen({ warehouse: key }: { warehouse: WarehouseKey })
           (!q || `${m.sku} ${ITEM_BY_SKU[m.sku].name} ${m.folio} ${m.lot}`.toLowerCase().includes(q)),
       )
       .sort((x, y) => y.day - x.day || y.minute - x.minute || y.id - x.id);
-  }, [S, key, query, type, area, from, to, onlyCaptured]);
+  }, [S, key, place, query, type, area, from, to, onlyCaptured]);
 
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pages - 1);
@@ -132,16 +146,17 @@ export function MovementsScreen({ warehouse: key }: { warehouse: WarehouseKey })
   const total = useMemo(() => rows.reduce((t, m) => t + m.qty * m.cost, 0), [rows]);
   // Cualquier cambio de filtro vuelve a la primera página.
   const filter = <T,>(set: (value: T) => void) => (value: T) => { set(value); setPage(0); };
-  const filtered = !!query || type !== "all" || area !== "all" || !!from || !!to || onlyCaptured;
-  const clear = () => { setQuery(""); setType("all"); setArea("all"); setFrom(""); setTo(""); setOnlyCaptured(false); setPage(0); };
+  const filtered = !!query || place !== "all" || type !== "all" || area !== "all" || !!from || !!to || onlyCaptured;
+  const clear = () => { setPlace("all"); setQuery(""); setType("all"); setArea("all"); setFrom(""); setTo(""); setOnlyCaptured(false); setPage(0); };
 
   return (
     <>
-      <PageHeader title="Movimientos" help={HELP} description={`Kardex de ${warehouse.name}: cada renglón es un movimiento de un lote`} />
+      <PageHeader title="Movimientos" help={HELP} description={`Kardex de ${scope}: cada renglón es un movimiento de un lote`} />
       <FilterBar label="Filtros de movimientos">
         <FilterInput label="Buscar" type="search" placeholder="Insumo, folio o lote" value={query} onChange={filter(setQuery)} wrapperClassName="col-span-2 md:w-64" />
         <FilterSelect label="Tipo" value={type} onChange={filter(setType)} options={TYPE_OPTIONS} />
-        {warehouse.kind === "unit" && <FilterSelect label="Área" value={area} onChange={filter(setArea)} options={areaOptions} />}
+        {!warehouse && <FilterSelect label="Almacén" value={place} onChange={filter(setPlace)} options={WAREHOUSE_OPTIONS} />}
+        {warehouse?.kind !== "central" && <FilterSelect label="Área" value={area} onChange={filter(setArea)} options={areaOptions} />}
         <FilterInput label="Desde" type="date" min={isoDate(0)} max={isoDate(TODAY)} value={from} onChange={filter(setFrom)} />
         <FilterInput label="Hasta" type="date" min={isoDate(0)} max={isoDate(TODAY)} value={to} onChange={filter(setTo)} />
         <Button
@@ -174,7 +189,7 @@ export function MovementsScreen({ warehouse: key }: { warehouse: WarehouseKey })
 
       {visible.length ? (
         <DataTable
-          caption={`Movimientos de ${warehouse.name}`}
+          caption={`Movimientos de ${scope}`}
           columns={movementColumns}
           data={visible}
           getRowId={(row) => String(row.id)}

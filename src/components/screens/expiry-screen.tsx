@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 const HELP: HelpItem[] = [
   ["Lotes por caducar", "Cada lote con su fecha de caducidad y los días que le quedan."],
   ["Primero en caducar, primero en salir", "Las entregas y los envíos toman siempre el lote que caduca antes, para reducir mermas."],
-  ["Dar de baja", "Un lote vencido ya no se entrega: el botón lo saca de la existencia como baja por caducidad."],
+  ["Dar de baja", "Un lote vencido ya no se entrega: el almacén lo saca de la existencia como baja por caducidad, aquí o en Conteo y bajas."],
 ];
 
 type Range = "0" | "30" | "90" | "180" | "all";
@@ -90,7 +90,10 @@ export function ExpiryScreen({ warehouse: key }: { warehouse?: WarehouseKey }) {
                   {formatQty(lot.sku, lot.qty)} · {formatMoney(lot.value)}
                 </span>
                 <div className="flex items-center justify-between gap-3 lg:justify-end">
-                  {lot.daysLeft < 0 ? (
+                  {lot.daysLeft < 0 && !key ? (
+                    // Dirección solo consulta: la baja la registra el almacén.
+                    <StatusBadge status="vencido" />
+                  ) : lot.daysLeft < 0 ? (
                     <>
                       <StatusBadge status="vencido" className="lg:hidden" />
                       <Button size="lg" variant="outline" onClick={() => writeOff(lot)} aria-label={`Dar de baja el lote ${lot.lot} de ${ITEM_BY_SKU[lot.sku].name}`}>

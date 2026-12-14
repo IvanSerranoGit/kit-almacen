@@ -6,12 +6,17 @@ import { ROLE_BY_KEY, findScreen, screenHref, type RoleKey } from "@/lib/navigat
 import { useHydrated } from "@/lib/store";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
+import { CatalogScreen } from "@/components/screens/catalog-screen";
 import { CentralHome } from "@/components/screens/central-home";
 import { CentralPurchases } from "@/components/screens/central-purchases";
 import { CentralSupply } from "@/components/screens/central-supply";
+import { ConsumptionScreen } from "@/components/screens/consumption-screen";
 import { CountScreen } from "@/components/screens/count-screen";
+import { ExportScreen } from "@/components/screens/export-screen";
 import { ExpiryScreen } from "@/components/screens/expiry-screen";
 import { MovementsScreen } from "@/components/screens/movements-screen";
+import { NetworkHome } from "@/components/screens/network-home";
+import { NetworkStock } from "@/components/screens/network-stock";
 import { StockScreen } from "@/components/screens/stock-screen";
 import { UnitDeliver } from "@/components/screens/unit-deliver";
 import { UnitHome } from "@/components/screens/unit-home";
@@ -76,6 +81,24 @@ export function ScreenView({ role: roleKey, slug }: { role: RoleKey; slug: strin
         return <ExpiryScreen warehouse="CEN" />;
       case "movimientos":
         return <MovementsScreen warehouse="CEN" />;
+    }
+  }
+  if (role.kind === "network") {
+    switch (slug) {
+      case "inicio":
+        return <NetworkHome role={role} />;
+      case "existencias":
+        return <NetworkStock />;
+      case "consumo":
+        return <ConsumptionScreen />;
+      case "caducidades":
+        return <ExpiryScreen />;
+      case "movimientos":
+        return <MovementsScreen />;
+      case "catalogo":
+        return <CatalogScreen />;
+      case "exportar":
+        return <ExportScreen />;
     }
   }
 

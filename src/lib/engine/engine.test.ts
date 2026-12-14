@@ -6,7 +6,10 @@ import {
   SUPPLIER_BY_KEY,
   TODAY,
   WAREHOUSES,
+  EXPORT_SHEETS,
   build,
+  buildExport,
+  countTxt,
   calc,
   isoDate,
   stockKey,
@@ -240,5 +243,50 @@ describe("capturas del Almacén Central", () => {
     expect(received.rejected).toHaveLength(0);
     expect(received.purchaseOrders.find((o) => o.folio === arriving.folio)!.status).toBe("R");
     for (const l of arriving.lines) expect(centralTotal(after, l.sku)).toBe(centralTotal(before, l.sku) + l.qty);
+  });
+});
+
+// Fase 5: exportación a ALPHA.
+describe("exportación a ALPHA", () => {
+  const S = build();
+  const C = calc(S);
+
+  it("arma las 14 hojas en orden, con las columnas de la demo original", () => {
+    const { sheets, movementCount } = buildExport(S, C);
+    expect(sheets.map((s) => s.name)).toEqual(EXPORT_SHEETS.map(([name]) => name));
+    expect(sheets).toHaveLength(14);
+    expect(movementCount).toBe(S.movements.length);
+    expect(sheets[0].columns.slice(0, 5)).toEqual(["id", "fecha", "hora", "folio", "tipo_mov"]);
+    expect(sheets[0].columns).toHaveLength(24);
+    // Cada renglón trae exactamente las columnas de su hoja.
+    for (const sheet of sheets) for (const row of sheet.rows.slice(0, 5)) expect(Object.keys(row)).toEqual(sheet.columns);
+    for (const catalog of ["Catalogo", "Almacenes", "Areas", "Proveedores"]) expect(sheets.find((s) => s.name === catalog)!.rows.every((r) => r.clave_alpha === "")).toBe(true);
+  });
+
+  it("filtra los movimientos por fechas y por capturados", () => {
+    expect(buildExport(S, C, { fromDay: TODAY, toDay: TODAY }).movementCount).toBe(S.movements.filter((m) => m.day === TODAY).length);
+    expect(buildExport(S, C, { capturedOnly: true }).movementCount).toBe(0);
+  });
+
+  it("escribe un Excel con fechas reales", async () => {
+    const XLSX = await import("xlsx");
+    const { sheets } = buildExport(S, C, { fromDay: TODAY, toDay: TODAY });
+    const book = XLSX.utils.book_new();
+    for (const sheet of sheets) XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(sheet.rows, { header: sheet.columns, cellDates: true, dateNF: "yyyy-mm-dd" }), sheet.name);
+    const read = XLSX.read(XLSX.write(book, { bookType: "xlsx", type: "buffer", compression: true }), { cellDates: true });
+    expect(read.SheetNames).toHaveLength(14);
+    const cell = read.Sheets.Movimientos.B2;
+    expect(cell.t).toBe("d");
+    expect((cell.v as Date).getFullYear()).toBe(2026);
+    expect((cell.v as Date).getMonth()).toBe(11);
+  });
+
+  it("el TXT de conteo lleva clave, tabulador, cantidad y fin de línea CRLF", () => {
+    const text = countTxt(S, "CEN");
+    const lines = text.split("\r\n");
+    expect(text.endsWith("\r\n")).toBe(true);
+    expect(lines.at(-1)).toBe("");
+    for (const line of lines.slice(0, -1)) expect(line).toMatch(/^[A-Z0-9-]+\t\d+$/);
+    expect(lines.length - 1).toBe(ITEMS.filter((it) => S.total("CEN", it.sku) > 0).length);
   });
 });
