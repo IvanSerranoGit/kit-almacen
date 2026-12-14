@@ -51,6 +51,8 @@ export async function checkLayout(page, tag, mobile) {
       for (const el of document.querySelectorAll("button, a[href], input, [role=combobox], [tabindex='0']")) {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || el.classList.contains("term") || el.classList.contains("sr-only")) continue;
+        // Un aviso ya tapado por otro sigue en el DOM, pero oculto.
+        if (el.closest("[data-sonner-toast][data-visible=false]")) continue;
         if (r.height < 44 || r.width < 44) small.push(`${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30)}" ${Math.round(r.width)}×${Math.round(r.height)}`);
       }
     return { overflow: doc.scrollWidth - doc.clientWidth, small, font: getComputedStyle(document.body).fontFamily.split(",")[0] };

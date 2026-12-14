@@ -192,3 +192,53 @@ describe("paridad con el motor original", () => {
     expect(performance.now() - start).toBeLessThan(500);
   });
 });
+
+// Fase 4: lo que captura el central mueve el inventario exactamente en lo capturado.
+describe("capturas del Almacén Central", () => {
+  const base = build();
+  const centralTotal = (C: ReturnType<typeof calc>, sku: string) => C.stock[stockKey("CEN", sku)].total;
+
+  it("surtir saca del central lo surtido y deja el envío en tránsito", () => {
+    const r = base.requisitions.find((x) => x.status === "P")!;
+    const lines = r.lines.map((l) => ({ sku: l.sku, qty: Math.min(l.qty, base.usable("CEN", l.sku, TODAY)) })).filter((l) => l.qty > 0);
+    const before = calc(base);
+    const S = build([{ kind: "SURT", requisition: r.folio, lines, user: "Prueba", minute: 600, group: 1 }]);
+    const after = calc(S);
+
+    expect(S.rejected).toHaveLength(0);
+    for (const l of lines) expect(centralTotal(after, l.sku)).toBe(centralTotal(before, l.sku) - l.qty);
+    const supplied = S.requisitions.find((x) => x.folio === r.folio)!;
+    expect(supplied.status).toBe(lines.length === r.lines.length && r.lines.every((l, i) => lines[i].qty >= l.qty) ? "S" : "X");
+    const shipment = S.shipments.find((e) => e.folio === supplied.shipment)!;
+    expect(shipment.status).toBe("T");
+    expect(shipment.dest).toBe(r.warehouse);
+    expect(shipment.lines.reduce((t, l) => t + l.qty, 0)).toBe(lines.reduce((t, l) => t + l.qty, 0));
+  });
+
+  it("generar órdenes quita las compras sugeridas y recibirlas suma al central", () => {
+    const before = calc(base);
+    const bySupplier = new Map<string, { sku: string; qty: number }[]>();
+    for (const s of before.purchaseSuggestions) bySupplier.set(s.supplier, [...(bySupplier.get(s.supplier) ?? []), { sku: s.sku, qty: s.suggestedQty }]);
+    const orders: Operation[] = [...bySupplier].map(([supplier, lines]) => ({
+      kind: "OC",
+      supplier: supplier as keyof typeof SUPPLIER_BY_KEY,
+      lines,
+      user: "Prueba",
+      minute: 600,
+      group: 1,
+    }));
+    const ordered = build(orders);
+    expect(ordered.rejected).toHaveLength(0);
+    expect(calc(ordered).purchaseSuggestions).toHaveLength(0);
+    expect(ordered.purchaseOrders.filter((o) => o.captured)).toHaveLength(bySupplier.size);
+
+    const arriving = base.purchaseOrders.find((o) => o.status === "T" && o.etaDay === TODAY)!;
+    const received = build([
+      { kind: "REC", purchaseOrder: arriving.folio, lots: arriving.lines.map((_, i) => ({ lot: `L-PRUEBA-${i}`, expiry: TODAY + 300 })), user: "Prueba", minute: 600, group: 1 },
+    ]);
+    const after = calc(received);
+    expect(received.rejected).toHaveLength(0);
+    expect(received.purchaseOrders.find((o) => o.folio === arriving.folio)!.status).toBe("R");
+    for (const l of arriving.lines) expect(centralTotal(after, l.sku)).toBe(centralTotal(before, l.sku) + l.qty);
+  });
+});

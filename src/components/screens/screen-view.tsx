@@ -6,7 +6,11 @@ import { ROLE_BY_KEY, findScreen, screenHref, type RoleKey } from "@/lib/navigat
 import { useHydrated } from "@/lib/store";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
+import { CentralHome } from "@/components/screens/central-home";
+import { CentralPurchases } from "@/components/screens/central-purchases";
+import { CentralSupply } from "@/components/screens/central-supply";
 import { CountScreen } from "@/components/screens/count-screen";
+import { ExpiryScreen } from "@/components/screens/expiry-screen";
 import { MovementsScreen } from "@/components/screens/movements-screen";
 import { StockScreen } from "@/components/screens/stock-screen";
 import { UnitDeliver } from "@/components/screens/unit-deliver";
@@ -56,6 +60,24 @@ export function ScreenView({ role: roleKey, slug }: { role: RoleKey; slug: strin
         return <MovementsScreen warehouse={role.warehouse} />;
     }
   }
+  if (role.kind === "central") {
+    switch (slug) {
+      case "inicio":
+        return <CentralHome role={role} />;
+      case "surtir":
+        return <CentralSupply />;
+      case "compras":
+        return <CentralPurchases />;
+      case "conteo":
+        return <CountScreen warehouse="CEN" />;
+      case "existencias":
+        return <StockScreen warehouse="CEN" />;
+      case "caducidades":
+        return <ExpiryScreen warehouse="CEN" />;
+      case "movimientos":
+        return <MovementsScreen warehouse="CEN" />;
+    }
+  }
 
   // Las demás pantallas se construyen en las siguientes fases del plan.
   return (
@@ -65,11 +87,11 @@ export function ScreenView({ role: roleKey, slug }: { role: RoleKey; slug: strin
         <EmptyState
           icon={Construction}
           title={`Esta pantalla se construye en la fase ${screen.phase}`}
-          description="Ya funcionan la navegación, la búsqueda, el kardex y todas las pantallas de las cuatro unidades."
+          description="Ya funcionan el Almacén Central y las cuatro unidades, con búsqueda, kardex y detalle de documentos."
           action={
             <Button asChild size="lg" variant="outline">
-              <Link href={screenHref(role.kind === "unit" ? role.key : "norte", "inicio")}>
-                {role.kind === "unit" ? `Ir al Inicio de ${role.name}` : "Ir a Unidad Norte"}
+              <Link href={screenHref(role.kind === "unit" ? role.key : "central", "inicio")}>
+                {role.kind === "unit" ? `Ir al Inicio de ${role.name}` : "Ir al Almacén Central"}
               </Link>
             </Button>
           }

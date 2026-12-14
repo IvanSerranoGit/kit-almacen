@@ -17,11 +17,15 @@ interface DraftsState {
   /** "Llegó" por envío y clave; lo que no está aquí llegó completo. */
   receipts: Record<string, Record<string, number>>;
   vouchers: Partial<Record<WarehouseKey, VoucherDraft>>;
+  /** "Surtir" por requisición y clave; lo que no está aquí sale con lo pedido o lo disponible. */
+  supplies: Record<string, Record<string, number>>;
   /** Hoja de conteo por almacén: clave → contado (vacío si no se contó). */
   counts: Partial<Record<WarehouseKey, Record<string, string>>>;
   setRequest(warehouse: WarehouseKey, lines: QtyLine[] | undefined): void;
   setReceived(shipment: string, sku: string, qty: number): void;
   clearReceipt(shipment: string): void;
+  setSupplied(requisition: string, sku: string, qty: number): void;
+  clearSupply(requisition: string): void;
   setVoucher(warehouse: WarehouseKey, voucher: VoucherDraft | undefined): void;
   setCount(warehouse: WarehouseKey, values: Record<string, string>): void;
   clear(): void;
@@ -31,6 +35,7 @@ export const useDrafts = create<DraftsState>((set) => ({
   requests: {},
   receipts: {},
   vouchers: {},
+  supplies: {},
   counts: {},
   setRequest: (warehouse, lines) => set((state) => ({ requests: { ...state.requests, [warehouse]: lines } })),
   setReceived: (shipment, sku, qty) =>
@@ -41,7 +46,15 @@ export const useDrafts = create<DraftsState>((set) => ({
       delete receipts[shipment];
       return { receipts };
     }),
+  setSupplied: (requisition, sku, qty) =>
+    set((state) => ({ supplies: { ...state.supplies, [requisition]: { ...state.supplies[requisition], [sku]: qty } } })),
+  clearSupply: (requisition) =>
+    set((state) => {
+      const supplies = { ...state.supplies };
+      delete supplies[requisition];
+      return { supplies };
+    }),
   setVoucher: (warehouse, voucher) => set((state) => ({ vouchers: { ...state.vouchers, [warehouse]: voucher } })),
   setCount: (warehouse, values) => set((state) => ({ counts: { ...state.counts, [warehouse]: values } })),
-  clear: () => set({ requests: {}, receipts: {}, vouchers: {}, counts: {} }),
+  clear: () => set({ requests: {}, receipts: {}, vouchers: {}, supplies: {}, counts: {} }),
 }));

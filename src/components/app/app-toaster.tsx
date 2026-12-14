@@ -10,6 +10,7 @@ export function AppToaster() {
     <Toaster
       position={mobile ? "top-center" : "bottom-center"}
       duration={8000}
+      visibleToasts={mobile ? 1 : 3}
       toastOptions={{
         classNames: {
           toast: "cn-toast",

@@ -105,7 +105,7 @@ export function MovementsScreen({ warehouse: key }: { warehouse: WarehouseKey })
 
   const areaOptions: { value: AreaFilter; label: string }[] = [
     { value: "all", label: "Todas" },
-    ...AREAS.filter((a) => warehouse.kind !== "unit" || warehouse.areas.includes(a.key)).map((a) => ({ value: a.key, label: a.name })),
+    ...AREAS.filter((a) => warehouse.areas.includes(a.key)).map((a) => ({ value: a.key, label: a.name })),
   ];
 
   const rows = useMemo(() => {
@@ -141,7 +141,7 @@ export function MovementsScreen({ warehouse: key }: { warehouse: WarehouseKey })
       <FilterBar label="Filtros de movimientos">
         <FilterInput label="Buscar" type="search" placeholder="Insumo, folio o lote" value={query} onChange={filter(setQuery)} wrapperClassName="col-span-2 md:w-64" />
         <FilterSelect label="Tipo" value={type} onChange={filter(setType)} options={TYPE_OPTIONS} />
-        <FilterSelect label="Área" value={area} onChange={filter(setArea)} options={areaOptions} />
+        {warehouse.kind === "unit" && <FilterSelect label="Área" value={area} onChange={filter(setArea)} options={areaOptions} />}
         <FilterInput label="Desde" type="date" min={isoDate(0)} max={isoDate(TODAY)} value={from} onChange={filter(setFrom)} />
         <FilterInput label="Hasta" type="date" min={isoDate(0)} max={isoDate(TODAY)} value={to} onChange={filter(setTo)} />
         <Button
