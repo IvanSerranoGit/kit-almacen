@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control de almacenes</title>
+<meta name="claude:search" content="Demo de un sistema de control de almacenes para una red clínica con un almacén central y cuatro unidades, con insumos médicos simulados. Se entra como dirección, almacén central o cada unidad para pedir insumos, surtir requisiciones, recibir envíos, entregar a áreas, hacer conteo físico, comprar y exportar a Excel para un ERP. Parecido a un ERP de inventarios con menú lateral.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1f2ec,#081217);--pn:light-dark(#fff,#0f2029);--soft:light-dark(#f7f8f3,#0b1a21);--ink:light-dark(#13242e,#e2ecef);--mute:light-dark(#5b6b72,#93a8b0);--line:light-dark(#e1e4da,#1e3641);--sea:light-dark(#bfe3ee,#163847);--teal:light-dark(#2e83a6,#5ab3d5);--br:light-dark(#a8551b,#e39a62);--mg:light-dark(#d6127e,#ff62b0);--side:light-dark(#13242e,#050c10);--uNTE:light-dark(#2e83a6,#5ab3d5);--uSUR:light-dark(#a8551b,#e39a62);--uORI:light-dark(#13242e,#e2ecef);--uPTE:light-dark(#8cc9df,#2d6d85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0}body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0}h1{font-size:clamp(28px,3.2vw,40px)}h2{font-size:21px}h3{font-size:17px}p{margin:0}a{color:inherit}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button,select,input:not([type=checkbox]){min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pn);padding:0 14px}
+button{cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:8px;justify-content:center}button:disabled{opacity:.45;cursor:default}
+.b1{background:var(--ink);color:var(--bg);border-color:var(--ink)}.b2{background:transparent}.bx{min-height:36px;padding:0 10px;font-size:14px}
+:focus-visible{outline:3px solid var(--mg);outline-offset:2px}input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+.mute{color:var(--mute)}small{font-size:13px}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/></symbol>
+ <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 7.5 12 3 3 7.5 12 12z"/><path d="M3 7.5v9L12 21l9-4.5v-9"/><path d="M12 12v9"/></symbol>
+ <symbol id="i-req" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.2"/><path d="M9 4V2.8h6V4"/><path d="M12 9.5v7M8.5 13h7"/></symbol>
+ <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2.5 6.5h11.5v9.5H2.5z"/><path d="M14 9.5h4.2l3.3 3.4v3.1H14"/><circle cx="6.5" cy="17.6" r="1.9"/><circle cx="17.5" cy="17.6" r="1.9"/></symbol>
+ <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M3.5 14.5V20h17v-5.5"/></symbol>
+ <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4.5H4.5v15H10"/><path d="M14 7.5 18.5 12 14 16.5M18.5 12H8.5"/></symbol>
+ <symbol id="i-count" viewBox="0 0 24 24"><path d="M10 6.5h10M10 12h10M10 17.5h10"/><path d="m3.5 6.5 1.3 1.3L7.3 5.3M3.5 12l1.3 1.3 2.5-2.5M3.5 17.5l1.3 1.3 2.5-2.5"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M7 20V4M3 8l4-4 4 4"/><path d="M17 4v16M13 16l4 4 4-4"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M6 20V11M11 20V5M16 20v-6.5M20.5 20V9"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.8A1.8 1.8 0 0 1 6.8 3H19v15.5H6.8A1.8 1.8 0 0 0 5 20.3z"/><path d="M5 20.3V4.8M19 18.5V21H6.8"/></symbol>
+ <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M4 13.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5.5"/></symbol>
+ <symbol id="i-cart" viewBox="0 0 24 24"><path d="M2.5 4h2.3l2.3 10.6a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.5L20.5 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></symbol>
+ <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 4.8 4.8L19.5 7"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+ <symbol id="i-net" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18.5" r="2.4"/><circle cx="19" cy="18.5" r="2.4"/><circle cx="12" cy="18.5" r="2.4"/><path d="M12 7.4V16M12 11.5 5.8 16.3M12 11.5l6.2 4.8"/></symbol>
+ <symbol id="i-ware" viewBox="0 0 24 24"><path d="M2.5 21V9L12 3.5 21.5 9v12"/><path d="M6.5 21v-8.5h11V21M6.5 16.7h11"/></symbol>
+ <symbol id="i-unit" viewBox="0 0 24 24"><path d="M3.5 21V7.5h17V21"/><path d="M12 10.5v6.5M8.7 13.8h6.6"/><path d="M8.5 7.5v-4h7v4"/><path d="M2 21h20"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5"/><path d="M4 10h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+ <symbol id="i-reset" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5.5h-5.5"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3.5V15M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17.5V20.5h16v-3"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.8-1.1 1.5v.4"/><path d="M12 16.6v.1"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+</svg>
+
+<style>
+.app{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);color:#d9e6ea;display:flex;flex-direction:column;gap:20px;padding:22px 16px 18px}
+.brand{display:flex;gap:12px;align-items:center;padding:0 6px}
+.brand .mk{width:42px;height:42px;border-radius:12px;background:#bfe3ee;color:#13242e;display:grid;place-items:center;flex:none}
+.brand .mk svg{width:26px;height:26px;stroke-width:2}
+.brand b{display:block;font-size:17px;font-weight:800;line-height:1.1;color:#fff}.brand small{color:#9fb7c0}
+.who{background:rgb(255 255 255/.06);border:1px solid rgb(255 255 255/.08);border-radius:14px;padding:12px;display:grid;gap:10px}
+.who label{font-size:12px;font-weight:700;color:#9fb7c0;display:grid;gap:4px}
+.who select{background:#0b1a21;color:#fff;border-color:rgb(255 255 255/.14);width:100%}
+.person{display:flex;gap:10px;align-items:center}.av{width:38px;height:38px;border-radius:50%;background:#a8551b;color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.person b{display:block;font-size:15px;color:#fff;line-height:1.2}.person small{color:#9fb7c0}
+.nav{display:grid;gap:14px}.nav h4{margin:0 0 4px;padding:0 10px;font-size:12px;color:#86a0aa;font-weight:700}
+.nav a{display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;text-decoration:none;color:#d9e6ea;font-weight:600;font-size:15px}
+.nav a:hover{background:rgb(255 255 255/.06)}.nav a[aria-current=page]{background:#bfe3ee;color:#13242e}
+.nav a .bd{margin-left:auto;background:var(--mg);color:#fff;border-radius:99px;font-size:12px;font-weight:800;padding:1px 8px}
+.sfoot{margin-top:auto;display:grid;gap:10px;font-size:13px;color:#9fb7c0;padding:0 6px}
+.sfoot .row{display:flex;gap:8px}.sfoot button{background:transparent;color:#d9e6ea;border-color:rgb(255 255 255/.16);min-height:38px;font-size:13px;padding:0 10px}
+@media(max-width:960px){.app{grid-template-columns:1fr}.side{position:static;height:auto;padding:16px}.who{grid-template-columns:minmax(0,1fr) auto;align-items:end}.nav{display:flex;overflow-x:auto;gap:4px}.nav>div{display:contents}.nav h4{display:none}.nav a{flex:none;white-space:nowrap}.sfoot{display:none}}
+@media(max-width:520px){.who{grid-template-columns:1fr}}
+</style>
+<div class="app">
+<aside class="side">
+ <div class="brand"><span class="mk"><svg class="i"><use href="#i-box"/></svg></span><div><b>Control de Almacenes</b><small>Red clínica · demo</small></div></div>
+ <div class="who">
+  <label for="role">Entrar como<select id="role"></select></label>
+  <div class="person" id="person"></div>
+ </div>
+ <nav class="nav" id="nav" aria-label="Menú"></nav>
+ <div class="sfoot">
+  <div><b style="color:#fff">Fecha de trabajo</b><br>sábado 12 de diciembre de 2026</div>
+  <div>Datos simulados: insumos, unidades, proveedores y personas son de ejemplo. <span id="ft-n"></span></div>
+  <label style="display:flex;gap:10px;align-items:center;color:#d9e6ea;font-weight:700;font-size:14px;min-height:40px;cursor:pointer"><input type="checkbox" id="help-t" style="accent-color:#bfe3ee"> Mostrar explicaciones</label>
+  <div class="row"><button type="button" id="ft-undo"><svg class="i" style="width:16px;height:16px"><use href="#i-undo"/></svg>Deshacer</button><button type="button" id="ft-reset"><svg class="i" style="width:16px;height:16px"><use href="#i-reset"/></svg>Restablecer</button></div>
+ </div>
+</aside>
+
+<style>
+.main{padding:28px clamp(16px,3.4vw,44px) 48px;display:grid;gap:22px;align-content:start;max-width:1320px;width:100%}
+.crumb{font-size:14px;color:var(--mute);font-weight:600;display:flex;gap:8px;align-items:center}
+.head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
+.head p{font-size:17px;margin-top:8px;max-width:72ch;color:var(--mute)}
+.card{background:var(--pn);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 1px 2px rgb(19 36 46/.04)}
+.ch{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:center;margin-bottom:14px}
+.ch p{color:var(--mute);font-size:14px;margin-top:3px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.kpi{background:var(--pn);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:grid;gap:2px}
+.kpi .t{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700}.kpi .t span{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--sea);color:var(--ink)}
+.kpi b{font-size:clamp(26px,2.6vw,32px);font-weight:800;line-height:1.15;margin-top:8px}.kpi small{color:var(--mute)}
+.kpi.hot .t span{background:var(--mg);color:#fff}.kpi.hot b{color:var(--mg)}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.step{position:relative;background:var(--pn);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.step:not(:last-child)::after{content:"";position:absolute;right:-12px;top:34px;width:10px;height:10px;border-top:2px solid var(--mute);border-right:2px solid var(--mute);transform:rotate(45deg);opacity:.6}
+.step .n{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--mute)}
+.step .n i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:12px}
+.step .ic{width:40px;height:40px;border-radius:12px;background:var(--sea);display:grid;place-items:center;margin:4px 0}
+.step.on{border-color:var(--mg);box-shadow:inset 0 0 0 1px var(--mg)}.step.on .ic{background:var(--mg);color:#fff}
+.step b{font-size:30px;font-weight:800;line-height:1}.step .l{font-weight:700}.step small{color:var(--mute)}
+.step .go{margin-top:auto;padding-top:8px}
+@media(max-width:1100px){.flow{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.step::after{display:none}}
+@media(max-width:600px){.flow,.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.step,.kpi{padding:12px}.step b{font-size:26px}.kpi b{font-size:22px}.kpi .t{font-size:13px}.kpi .t span{display:none}.main{gap:16px}}
+table{border-collapse:collapse;width:100%}th,td{padding:10px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:700;vertical-align:bottom;background:var(--soft)}td{white-space:nowrap}td.w{white-space:normal;min-width:12em}.r{text-align:right}
+thead th:first-child{border-top-left-radius:10px}thead th:last-child{border-top-right-radius:10px}
+tbody tr:hover{background:color-mix(in srgb,var(--sea) 25%,transparent)}
+.lnk{border:0;background:none;padding:0;min-height:30px;font-weight:700;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px;text-align:left;justify-content:flex-start}
+.pill{display:inline-flex;align-items:center;font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.p-mg{background:var(--mg);color:#fff}.p-mgo{box-shadow:inset 0 0 0 2px var(--mg);color:var(--mg)}.p-br{box-shadow:inset 0 0 0 2px var(--br);color:var(--br)}.p-sea{background:var(--sea);color:var(--ink)}.p-ok{color:var(--mute);background:var(--soft)}
+.qin{width:110px;text-align:right}
+.bar{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.5fr) 6.4em;gap:12px;align-items:center;padding:6px 0}
+.bt{height:12px;background:color-mix(in srgb,var(--sea) 60%,transparent);border-radius:6px;overflow:hidden}.bt i{display:block;height:100%;background:var(--teal);border-radius:6px}.bv{font-weight:800;text-align:right}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) 6.4em}.bt{grid-column:1/-1;order:3}}
+.tl{list-style:none;margin:0;padding:0}.tl li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tl .d{width:34px;height:34px;border-radius:10px;background:var(--soft);border:1px solid var(--line);display:grid;place-items:center}.tl .d svg{width:18px;height:18px}
+.tl .x{font-weight:700}.tl small{display:block;color:var(--mute)}
+.empty{display:grid;justify-items:center;gap:8px;text-align:center;padding:26px 10px;color:var(--mute)}.empty span{width:52px;height:52px;border-radius:16px;background:var(--sea);color:var(--ink);display:grid;place-items:center}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.filters label{display:grid;gap:3px;font-size:13px;font-weight:700}
+.doc{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--pn)}
+.doc .dh{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--soft);border-bottom:1px solid var(--line)}
+.doc .dh b{font-size:17px}.doc .df{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:12px 16px}
+.unitc{display:grid;gap:10px}.unitc .tp{display:flex;align-items:center;gap:10px}.unitc .sw{width:12px;height:36px;border-radius:4px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.help{background:color-mix(in srgb,var(--sea) 38%,var(--pn));border:1px solid color-mix(in srgb,var(--teal) 35%,transparent);border-radius:16px;padding:4px 18px}
+.help summary{cursor:pointer;font-weight:800;display:flex;gap:10px;align-items:center;min-height:48px;list-style:none}.help summary::-webkit-details-marker{display:none}
+.help summary::after{content:"Ocultar";margin-left:auto;font-size:13px;font-weight:700;color:var(--mute)}.help:not([open]) summary::after{content:"Ver"}
+.help dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px 28px;margin:4px 0 16px}
+.help dt,.gl dt{font-weight:800;margin-bottom:2px}.help dd,.gl dd{margin:0;font-size:15px}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 28px;margin:0}
+.net{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}.net .nd{flex:1 1 190px;border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:4px;align-content:start;background:var(--soft)}
+.net .ic{width:40px;height:40px;border-radius:12px;background:var(--sea);display:grid;place-items:center;margin-bottom:4px}.net b{font-size:17px}.net small{color:var(--mute)}
+.net .ar{align-self:center;color:var(--mute)}@media(max-width:860px){.net .ar{flex-basis:100%;display:grid;place-items:center;transform:rotate(90deg)}}
+.tour{margin:0;padding-left:24px;display:grid;gap:0}.tour li{padding:10px 0;border-bottom:1px solid var(--line)}.tour li>*{vertical-align:top}.tour li{display:list-item}.tour li div{display:inline}.tour li a{margin-left:10px}
+.ul{margin:0;padding-left:20px;display:grid;gap:8px}
+.ax{font-size:12px;fill:var(--mute)}.lb{font-size:13px;font-weight:800;fill:var(--ink)}
+</style>
+<main class="main" id="main"></main>
+</div>
+
+<style>
+dialog{border:0;border-radius:18px;padding:0;width:min(940px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(6 14 18/.6)}
+.dlg{padding:22px;display:grid;gap:14px}.dlg menu{display:flex;gap:10px;justify-content:flex-end;margin:0;padding:0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 24px);z-index:30;box-shadow:0 10px 30px rgb(0 0 0/.28);font-weight:600}
+#toast button{background:var(--bg);color:var(--ink);border:0;min-height:36px}
+</style>
+<dialog id="dlg-k"><div class="dlg" id="k-body"></div></dialog>
+<dialog id="dlg-c" style="width:min(520px,calc(100% - 24px))"><div class="dlg">
+ <h2>¿Restablecer la demo?</h2>
+ <p>Se borran los <b id="c-n"></b> registros capturados en este navegador y vuelven los datos simulados originales.</p>
+ <menu><button type="button" id="c-no">Cancelar</button><button class="b1" type="button" id="c-si">Restablecer</button></menu>
+</div></dialog>
+<div id="toast" hidden role="status"><svg class="i"><use href="#i-check"/></svg><span id="t-msg"></span><button type="button" id="t-undo">Deshacer</button></div>
+
+<script>
+// ===== Motor de la demo v2: Almacén Central + 4 unidades =====
+const START=Date.UTC(2026,8,14),DAYS=90,HOY=DAYS-1;
+const iso=i=>new Date(START+i*864e5).toISOString().slice(0,10);
+const dow=i=>(1+i)%7;
+const pad=(n,w)=>String(n).padStart(w,'0');
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+// t: 'c' central, 'u' unidad · rq: días en que la unidad pide al central (0 = domingo)
+const ALM=[
+ {k:'CEN',n:'Almacén Central',c:'Central',t:'c',r:'Laura Méndez',p:'Jefa de almacén central',a:[]},
+ {k:'NTE',n:'Unidad Norte',c:'Norte',t:'u',r:'Jorge Ramírez',p:'Almacenista',f:1.3,a:['URG','CEX','HOS','QX','LAB','CUR'],rq:[1,3,5]},
+ {k:'SUR',n:'Unidad Sur',c:'Sur',t:'u',r:'Ana Torres',p:'Almacenista',f:1,a:['URG','CEX','HOS','LAB','CUR'],rq:[2,5]},
+ {k:'ORI',n:'Unidad Oriente',c:'Oriente',t:'u',r:'Miguel Ortiz',p:'Almacenista',f:.8,a:['URG','CEX','LAB','CUR'],rq:[1,4]},
+ {k:'PTE',n:'Unidad Poniente',c:'Poniente',t:'u',r:'Sofía Navarro',p:'Almacenista',f:.6,a:['CEX','LAB','CUR'],rq:[3,6]}];
+const UNI=ALM.filter(a=>a.t==='u');
+const AREAS=[
+ {k:'URG',n:'Urgencias',d:[.8,1,1,1,1,1,.8],v:[1,3,5]},
+ {k:'CEX',n:'Consulta externa',d:[0,1,1,1,1,1,.5],v:[2,5]},
+ {k:'HOS',n:'Hospitalización',d:[1,1,1,1,1,1,1],v:[1,3,5]},
+ {k:'QX',n:'Quirófano',d:[0,1,1,1,1,1,.3],v:[1,4]},
+ {k:'LAB',n:'Laboratorio',d:[0,1,1,1,1,1,.6],v:[2,5]},
+ {k:'CUR',n:'Curaciones',d:[0,1,1,1,1,1,.6],v:[2,5]}];
+const PROV=[
+ {k:'P01',n:'Distribuidora Orión',lt:6},
+ {k:'P02',n:'Suministros Tláloc',lt:8},
+ {k:'P03',n:'Insumos Clínicos Andrómeda',lt:10},
+ {k:'P04',n:'Grupo Cuauhtli Laboratorio',lt:12}];
+const CATS={
+ CUR:{n:'Curación',p:'P01',w:{URG:.3,CEX:.1,HOS:.2,QX:.1,CUR:.3}},
+ EPP:{n:'Protección personal',p:'P02',w:{URG:.25,CEX:.15,HOS:.2,QX:.2,LAB:.1,CUR:.1}},
+ INY:{n:'Aplicación e infusión',p:'P03',w:{URG:.35,CEX:.1,HOS:.35,QX:.1,CUR:.1}},
+ SOL:{n:'Soluciones',p:'P03',w:{URG:.4,HOS:.45,QX:.15}},
+ DES:{n:'Antisepsia y limpieza',p:'P02',w:{URG:.2,CEX:.15,HOS:.2,QX:.15,LAB:.15,CUR:.15}},
+ LAB:{n:'Laboratorio y diagnóstico',p:'P04',w:{LAB:.85,URG:.1,CEX:.05}},
+ QUI:{n:'Quirúrgico',p:'P01',w:{QX:.6,URG:.3,CUR:.1}}};
+const GLU={URG:.3,HOS:.3,CEX:.3,LAB:.1},RESP={URG:.6,CEX:.4};
+const ITEMS=[
+ ['CUR-001','Gasa estéril 10 × 10 cm (sobre con 2)','sobre',100,2.8,36,18],
+ ['CUR-002','Venda elástica 10 cm','pieza',12,14.5,60,2.5],
+ ['CUR-003','Cinta microporosa 2.5 cm','rollo',12,18.9,36,2],
+ ['CUR-004','Apósito transparente 6 × 7 cm','pieza',50,9.6,36,5],
+ ['CUR-005','Algodón plisado 300 g','paquete',10,62,60,.6],
+ ['EPP-001','Guante de nitrilo talla M (caja con 100)','caja',10,185,36,1.6],
+ ['EPP-002','Guante de nitrilo talla G (caja con 100)','caja',10,185,36,1],
+ ['EPP-003','Cubrebocas tricapa (caja con 50)','caja',20,45,36,1.2,1],
+ ['EPP-004','Respirador N95','pieza',20,28,36,3,1],
+ ['EPP-005','Bata desechable','pieza',50,22,60,6],
+ ['EPP-006','Gorro desechable (paquete con 100)','paquete',10,75,60,.4],
+ ['INY-001','Jeringa 5 ml con aguja 21G','pieza',100,3.2,60,30],
+ ['INY-002','Jeringa 10 ml con aguja 21G','pieza',100,4.1,60,14],
+ ['INY-003','Jeringa para insulina 1 ml','pieza',100,2.9,60,10],
+ ['INY-004','Catéter intravenoso 22G','pieza',50,16.8,48,6],
+ ['INY-005','Equipo de venoclisis','pieza',50,19.5,48,6],
+ ['INY-006','Llave de tres vías','pieza',50,11.2,48,3],
+ ['SOL-001','Solución salina 0.9 % 1000 ml','bolsa',12,38,24,8],
+ ['SOL-002','Solución Hartmann 1000 ml','bolsa',12,41,24,4],
+ ['SOL-003','Solución glucosada 5 % 500 ml','bolsa',24,29.5,24,3],
+ ['SOL-004','Agua inyectable 10 ml','ampolleta',100,3.5,36,12],
+ ['DES-001','Alcohol etílico 70 % 1 l','frasco',12,54,24,1.2],
+ ['DES-002','Gel antibacterial 1 l','frasco',12,69,24,1.5],
+ ['DES-003','Clorhexidina 2 % 500 ml','frasco',12,96,18,.5],
+ ['DES-004','Yodopovidona 10 % 120 ml','frasco',24,38,18,.7],
+ ['DES-005','Toallitas desinfectantes (bote con 100)','bote',12,115,24,.8],
+ ['LAB-001','Tubo tapa roja 6 ml (caja con 100)','caja',10,320,18,.35],
+ ['LAB-002','Tubo tapa lila EDTA 4 ml (caja con 100)','caja',10,340,18,.3],
+ ['LAB-003','Tira reactiva de glucosa (frasco con 50)','frasco',10,210,12,.6,0,GLU],
+ ['LAB-004','Lanceta estéril (caja con 100)','caja',10,98,36,.4,0,GLU],
+ ['LAB-005','Prueba rápida de antígeno respiratorio','pieza',25,95,12,3,1,RESP],
+ ['QUI-001','Sutura nylon 3-0','sobre',12,32,60,2],
+ ['QUI-002','Sutura absorbible 2-0','sobre',12,58,48,1.2],
+ ['QUI-003','Hoja de bisturí #15','pieza',100,4.8,60,3],
+ ['QUI-004','Campo quirúrgico estéril','pieza',50,26,60,2.5],
+ ['QUI-005','Sonda Foley 16 Fr','pieza',10,34,48,.6]
+].map(([sku,n,u,e,c,v,r,s,w])=>{const cat=sku.slice(0,3);return{sku,n,u,e,c,v,r,s:!!s,cat,p:CATS[cat].p,w:w||CATS[cat].w}});
+const IT=Object.fromEntries(ITEMS.map(i=>[i.sku,i]));
+const AL=Object.fromEntries(ALM.map(s=>[s.k,s]));
+const AR=Object.fromEntries(AREAS.map(a=>[a.k,a]));
+const PV=Object.fromEntries(PROV.map(p=>[p.k,p]));
+const avgD=a=>AR[a].d.reduce((x,y)=>x+y,0)/7;
+const expU=(u,it)=>u.t==='u'?it.r*u.f*u.a.reduce((t,a)=>t+(it.w[a]||0)*avgD(a),0):0;
+const COMPRAS='Rosa Gálvez';
+const SAFE=typeof SAFE_DAYS!=='undefined'?SAFE_DAYS:17; // 7 de revisión semanal + 10 de seguridad
+
+function build(ops){
+ const R=rng(typeof SEED!=='undefined'?SEED:7),rnd=(a,b)=>a+(b-a)*R(),ri=(a,b)=>Math.floor(rnd(a,b+1)),hm=(a,b)=>Math.round(a*60+(b-a)*60*R());
+ const S={movs:[],lots:new Map(),ocs:[],reqs:[],envs:[],conts:[],falt:[],dm:new Map(),n:{VS:{},RQ:{},CF:{},RE:{},EN:0,RC:0,AJ:0,OC:0,II:0},bad:[]};
+ let id=0;
+ const K=(a,s)=>a+'|'+s;
+ const L=(a,s)=>{let x=S.lots.get(K(a,s));if(!x){x=[];S.lots.set(K(a,s),x)}return x};
+ const tot=(a,s)=>L(a,s).reduce((t,l)=>t+l.q,0);
+ const usable=(a,s,d)=>L(a,s).reduce((t,l)=>t+(l.cad>=d?l.q:0),0);
+ const push=m=>{m.id=++id;if(m.so==null)m.so=tot(m.alm,m.sku);S.movs.push(m);return m};
+ const put=(a,s,lote,cad,q,c)=>{const ls=L(a,s),l=ls.find(x=>x.lote===lote);if(l)l.q+=q;else{ls.push({lote,cad,q,c});ls.sort((x,y)=>x.cad-y.cad)}};
+ const take=(a,s,q,d)=>{const ls=L(a,s),out=[];for(const l of ls){if(q<=0)break;if(l.cad<d||l.q<=0)continue;const t=Math.min(l.q,q);l.q-=t;q-=t;out.push({lote:l.lote,cad:l.cad,q:t,c:l.c})}S.lots.set(K(a,s),ls.filter(l=>l.q>0));return out};
+ const dmAdd=(a,s,d,q)=>{let x=S.dm.get(K(a,s));if(!x){x=new Float64Array(DAYS);S.dm.set(K(a,s),x)}x[Math.min(d,HOY)]+=q};
+ const cU=(a,s,d)=>{const x=S.dm.get(K(a,s));let t=0,n=0;for(let i=Math.max(0,d-28);i<d;i++){t+=x?x[i]:0;n++}return(t+expU(AL[a],IT[s])*(28-n))/28};
+ const cNet=(s,d)=>UNI.reduce((t,u)=>t+cU(u.k,s,d),0);
+ const ocTr=s=>S.ocs.reduce((t,o)=>t+(o.st==='T'?o.lines.filter(l=>l.sku===s).reduce((u,l)=>u+l.q,0):0),0);
+ const envTr=(s,dst)=>S.envs.reduce((t,e)=>t+(e.st==='T'&&(!dst||e.dst===dst)?e.lines.filter(l=>l.sku===s).reduce((u,l)=>u+l.q,0):0),0);
+ const reqP=(s,a)=>S.reqs.reduce((t,r)=>t+(r.st==='P'&&r.alm===a?r.lines.filter(l=>l.sku===s).reduce((u,l)=>u+l.q,0):0),0);
+ const lote=d=>'L'+iso(d).slice(2,7).replace('-','')+'-'+pad(ri(1000,9999),4);
+ const fol=(p,a,w)=>{S.n[p][a]=(S.n[p][a]||0)+1;return p+'-'+a+'-'+pad(S.n[p][a],w)};
+
+ // --- operaciones ---
+ function vale(d,h,a,area,lines,usr,nota,u){
+  const folio=fol('VS',a,5);
+  for(const {sku,q} of lines){let so=tot(a,sku);const parts=take(a,sku,q,d),got=parts.reduce((t,p)=>t+p.q,0);
+   for(const p of parts){so-=p.q;push({d,h,folio,t:'SAL',con:'Entrega a área',sku,alm:a,area,q:p.q,lote:p.lote,cad:p.cad,c:p.c,usr,nota,so,u})}
+   dmAdd(a,sku,d,q);if(got<q)S.falt.push({d,alm:a,area,sku,q:q-got})}
+ }
+ function req(d,h,a,lines,usr,nota,u){const r={folio:fol('RQ',a,4),alm:a,d,h,usr,nota,lines:lines.map(l=>({sku:l.sku,q:l.q,s:0})),st:'P',u};S.reqs.push(r);return r}
+ function surtir(d,h,r,lines,usr,u){
+  const e={folio:'EN-'+pad(++S.n.EN,5),req:r.folio,dst:r.alm,d,h,usr,lines:[],st:'T',ar:d+1,u};
+  for(const l of lines){if(!(l.q>0))continue;let so=tot('CEN',l.sku);const parts=take('CEN',l.sku,l.q,d),got=parts.reduce((t,p)=>t+p.q,0);if(!got)continue;
+   for(const p of parts){so-=p.q;push({d,h,folio:e.folio,t:'ENV',con:'Envío a unidad',sku:l.sku,alm:'CEN',dst:r.alm,q:p.q,lote:p.lote,cad:p.cad,c:p.c,ref:r.folio,usr,so,u})}
+   e.lines.push({sku:l.sku,q:got,lots:parts});const rl=r.lines.find(x=>x.sku===l.sku);if(rl)rl.s+=got}
+  r.st=r.lines.every(x=>x.s>=x.q)?'S':'X';r.env=e.folio;r.sd=d;r.sh=h;r.susr=usr;
+  if(e.lines.length)S.envs.push(e);else{r.st='X'}
+  return e;
+ }
+ function recibirEnv(d,h,e,recv,usr,u){
+  e.st='R';e.rd=d;e.rh=h;e.rusr=usr;const folio=fol('RE',e.dst,5);e.rf=folio;
+  for(const l of e.lines){const x=recv&&recv.find(y=>y.sku===l.sku);const q=Math.max(0,Math.min(l.q,x?x.q:l.q));l.r=q;let rem=q;
+   for(const p of l.lots){const t=Math.min(p.q,rem);if(t<=0)break;rem-=t;put(e.dst,l.sku,p.lote,p.cad,t,p.c);push({d,h,folio,t:'RCU',con:'Recepción de envío',sku:l.sku,alm:e.dst,q:t,lote:p.lote,cad:p.cad,c:p.c,ref:e.folio,usr,u})}
+   if(q<l.q){const p=l.lots[l.lots.length-1];push({d,h,folio,t:'DIF',con:'Diferencia en recepción',sku:l.sku,alm:e.dst,q:l.q-q,lote:p.lote,cad:p.cad,c:p.c,ref:e.folio,usr,u})}}
+ }
+ function ent(d,h,lines,prov,oc,usr,u){const folio='RC-'+pad(++S.n.RC,5);
+  for(const l of lines){put('CEN',l.sku,l.lote,l.cad,l.q,l.c);push({d,h,folio,t:'ENT',con:'Recepción de compra',sku:l.sku,alm:'CEN',q:l.q,lote:l.lote,cad:l.cad,c:l.c,prov,oc,usr,u})}}
+ function aj(d,h,a,lines,con,usr,nota,u,folio){folio=folio||'AJ-'+pad(++S.n.AJ,5);
+  for(const l of lines){
+   if(l.q>0){const ls=L(a,l.sku),last=ls[ls.length-1];const lo=last?last.lote:lote(d),cad=last?last.cad:d+IT[l.sku].v*25,c=last?last.c:IT[l.sku].c;put(a,l.sku,lo,cad,l.q,c);push({d,h,folio,t:'AJE',con,sku:l.sku,alm:a,q:l.q,lote:lo,cad,c,usr,nota,u})}
+   else if(l.lote){const ls=L(a,l.sku),x=ls.find(y=>y.lote===l.lote);if(!x)continue;const q=Math.min(x.q,-l.q);x.q-=q;S.lots.set(K(a,l.sku),ls.filter(y=>y.q>0));push({d,h,folio,t:'AJS',con,sku:l.sku,alm:a,q,lote:x.lote,cad:x.cad,c:x.c,usr,nota,u})}
+   else{let so=tot(a,l.sku);for(const p of take(a,l.sku,-l.q,-1e9)){so-=p.q;push({d,h,folio,t:'AJS',con,sku:l.sku,alm:a,q:p.q,lote:p.lote,cad:p.cad,c:p.c,usr,nota,so,u})}}
+  }
+ }
+ function conteo(d,h,a,lines,usr,u){
+  const folio=fol('CF',a,4),adj=[];let val=0;
+  for(const l of lines){const t=tot(a,l.sku),df=l.q-t;if(df){adj.push({sku:l.sku,q:df});val+=Math.abs(df)*IT[l.sku].c}}
+  if(adj.length)aj(d,h,a,adj,'Conteo físico',usr,'',u,folio);
+  S.conts.push({folio,alm:a,d,h,usr,n:lines.length,dif:adj.length,val,u});
+ }
+ function oc(d,h,prov,lines,usr,u){const o={folio:'OC-2026-'+pad(++S.n.OC,4),d,h,prov,eta:d+PV[prov].lt,lines:lines.map(l=>({sku:l.sku,q:l.q,c:l.c??IT[l.sku].c})),st:'T',usr,u};S.ocs.push(o);return o}
+ function recOC(d,h,o,lots,usr,u){o.st='R';o.rd=d;ent(d,h,o.lines.map((l,i)=>({sku:l.sku,q:l.q,c:l.c,lote:lots[i].lote,cad:lots[i].cad})),o.prov,o.folio,usr,u)}
+
+ // --- inventario inicial (lunes 14 sep 2026) ---
+ for(const a of ALM){const folio='II-'+pad(++S.n.II,4);
+  for(const it of ITEMS){const net=UNI.reduce((t,u)=>t+expU(u,it),0);
+   const q=a.t==='c'?Math.round(net*rnd(24,34)):Math.round(expU(a,it)*rnd(9,16));if(q<=0)continue;
+   const old=Math.round(q*.35),nw=q-old,cadO=it.v<=18?ri(40,150):ri(150,520),cadN=Math.max(cadO+60,Math.round(it.v*30*rnd(.55,.85)));
+   for(const [qq,cad,back] of [[old,cadO,ri(150,300)],[nw,cadN,ri(20,90)]]){if(qq<=0)continue;
+    const lo='L'+iso(-back).slice(2,7).replace('-','')+'-'+pad(ri(1000,9999),4),c=+(it.c*rnd(.96,1.03)).toFixed(2);
+    put(a.k,it.sku,lo,cad,qq,c);push({d:0,h:420,folio,t:'INI',con:'Inventario inicial',sku:it.sku,alm:a.k,q:qq,lote:lo,cad,c,usr:a.r})}}}
+ // lotes con sobreinventario: compras locales de más que terminan por caducar
+ for(const [a,sku,q,cad] of [['PTE','DES-003',14,86],['SUR','LAB-002',30,107],['ORI','LAB-003',16,112],['CEN','DES-004',60,131]]){
+  const lo='L'+iso(-ri(200,320)).slice(2,7).replace('-','')+'-'+pad(ri(1000,9999),4),c=IT[sku].c;put(a,sku,lo,cad,q,c);
+  push({d:0,h:420,folio:'II-'+pad(ALM.findIndex(s=>s.k===a)+1,4),t:'INI',con:'Inventario inicial',sku,alm:a,q,lote:lo,cad,c,usr:AL[a].r})}
+
+ // --- simulación día por día ---
+ const acc=new Map();
+ for(const u of UNI)for(const a of u.a)for(const it of ITEMS)if(it.w[a])acc.set(u.k+'|'+a+'|'+it.sku,it.r*u.f*it.w[a]*avgD(a)*rnd(0,2.5));
+ for(let d=0;d<=HOY;d++){
+  const w=dow(d);
+  for(const o of S.ocs)if(o.st==='T'&&o.ar===d)recOC(d,hm(10,13),o,o.lines.map(l=>({lote:lote(d),cad:IT[l.sku].v<=24&&d>=55&&R()<.45?d+ri(55,100):d+Math.round(IT[l.sku].v*30*rnd(.75,.95))})),AL.CEN.r);
+  for(const e of S.envs)if(e.st==='T'&&e.ar===d)recibirEnv(d,hm(8,10),e,e.lines.map(l=>({sku:l.sku,q:l.q>3&&R()<.025?l.q-ri(1,2):l.q})),AL[e.dst].r);
+  if(w===1){
+   for(const a of ALM)for(const it of ITEMS){const ex=L(a.k,it.sku).filter(l=>l.cad<d);if(ex.length)aj(d,hm(8,9),a.k,ex.map(l=>({sku:it.sku,q:-l.q,lote:l.lote})),'Baja por caducidad',a.r)}
+   const by={};
+   for(const it of ITEMS){const c=cNet(it.sku,d),pos=ALM.reduce((t,a)=>t+usable(a.k,it.sku,d),0)+envTr(it.sku)+ocTr(it.sku),lt=PV[it.p].lt;
+    const PR=Math.ceil(c*(lt+SAFE)),MX=PR+Math.ceil(c*21);
+    if(c>0&&pos<=PR)(by[it.p]=by[it.p]||[]).push({sku:it.sku,q:Math.ceil((MX-pos)/it.e)*it.e,c:+(it.c*rnd(.97,1.04)).toFixed(2)})}
+   const h=hm(11,13);for(const p in by){const o=oc(d,h,p,by[p],COMPRAS);o.ar=o.eta+ri(-1,2);if(p==='P03'&&d>=49&&d<56)o.ar+=7}
+  }
+  // el central surte las requisiciones de días anteriores (lunes a sábado)
+  if(w!==0)for(const r of S.reqs)if(r.st==='P'&&r.d<d)surtir(d,hm(9,12),r,r.lines.map(l=>({sku:l.sku,q:l.q})),AL.CEN.r);
+  // consumo de las áreas
+  for(const u of UNI)for(const a of u.a){const f=AR[a].d[w];if(!f)continue;
+   for(const it of ITEMS){const wa=it.w[a];if(!wa)continue;const se=it.s?1+.9*Math.max(0,(d-45)/44):1;const k=u.k+'|'+a+'|'+it.sku;acc.set(k,(acc.get(k)||0)+it.r*u.f*wa*f*se*rnd(.55,1.45))}}
+  // vales de entrega a las áreas
+  for(const u of UNI)for(const a of u.a){if(!AR[a].v.includes(w))continue;const lines=[];
+   for(const it of ITEMS){const k=u.k+'|'+a+'|'+it.sku,x=acc.get(k)||0;if(x>=1){const q=Math.floor(x);acc.set(k,x-q);lines.push({sku:it.sku,q})}}
+   if(lines.length)vale(d,hm(8,18),u.k,a,lines,u.r)}
+  // requisiciones de las unidades al central
+  for(const u of UNI){if(!u.rq.includes(w))continue;const lines=[];
+   for(const it of ITEMS){const c=cU(u.k,it.sku,d+1);if(c<=0)continue;const pos=usable(u.k,it.sku,d)+envTr(it.sku,u.k)+reqP(it.sku,u.k),PR=Math.ceil(c*4),MX=Math.ceil(c*12);
+    if(pos<=PR&&MX-pos>=1)lines.push({sku:it.sku,q:MX-pos})}
+   if(lines.length)req(d,hm(15,18),u.k,lines,u.r)}
+  // conteo físico a fin de mes
+  if(iso(d+1).slice(8)==='01')for(const a of ALM){const lines=[];
+   for(let j=0;j<5;j++){const it=ITEMS[ri(0,ITEMS.length-1)];const t=tot(a.k,it.sku);if(t<4||lines.some(l=>l.sku===it.sku))continue;lines.push({sku:it.sku,q:t+(j<3?[-3,-2,-1,-1,-1,1,2][ri(0,6)]:0)})}
+   if(lines.length)conteo(d,hm(18,20),a.k,lines,a.r)}
+ }
+ const simN=S.movs.length;
+
+ // --- operaciones capturadas en la demo ---
+ for(const op of ops||[]){
+  try{
+   const d=HOY,h=op.h??600,u=true;
+   if(op.o==='REQ'){if(!op.lines.length)throw 0;req(d,h,op.alm,op.lines,op.usr,op.nota,u)}
+   else if(op.o==='SURT'){const r=S.reqs.find(x=>x.folio===op.req&&x.st==='P');if(!r)throw 0;for(const l of op.lines)if(l.q>usable('CEN',l.sku,d))throw 0;surtir(d,h,r,op.lines,op.usr,u)}
+   else if(op.o==='RCU'){const e=S.envs.find(x=>x.folio===op.env&&x.st==='T');if(!e)throw 0;recibirEnv(d,h,e,op.lines,op.usr,u)}
+   else if(op.o==='SAL'){for(const l of op.lines)if(usable(op.alm,l.sku,d)<l.q)throw 0;vale(d,h,op.alm,op.area,op.lines,op.usr,op.nota,u)}
+   else if(op.o==='CONTEO')conteo(d,h,op.alm,op.lines,op.usr,u);
+   else if(op.o==='BAJA'){if(!L(op.alm,op.sku).some(l=>l.lote===op.lote))throw 0;aj(d,h,op.alm,[{sku:op.sku,q:-1e9,lote:op.lote}],'Baja por caducidad',op.usr,'',u)}
+   else if(op.o==='OC')oc(d,h,op.prov,op.lines,op.usr,u);
+   else if(op.o==='REC'){const o=S.ocs.find(x=>x.folio===op.oc&&x.st==='T');if(!o)throw 0;recOC(d,h,o,op.lots,op.usr,u)}
+  }catch(e){S.bad.push(op)}
+ }
+ Object.assign(S,{simN,tot,usable,cU,cNet,ocTr,envTr,reqP,L});
+ return S;
+}
+
+// --- cálculos al día de trabajo ---
+function calc(S){
+ const d=HOY+1,C={st:{},sug:[],prox:[],lots:[],pide:{},kpi:{}};
+ for(const it of ITEMS){
+  const c=S.cNet(it.sku,d),pos=ALM.reduce((t,a)=>t+S.usable(a.k,it.sku,HOY),0)+S.envTr(it.sku),tr=S.ocTr(it.sku),lt=PV[it.p].lt;
+  const PR=Math.ceil(c*(lt+SAFE)),MX=PR+Math.ceil(c*21),p=pos+tr,row={sku:it.sku,c,pos,tr,PR,MX,lt,p:it.p};
+  if(c>0&&p<=PR){row.q=Math.ceil((MX-p)/it.e)*it.e;row.imp=row.q*it.c;row.dias=pos/c;C.sug.push(row)}
+  else if(c>0){const dd=Math.floor((p-PR)/c);if(dd<=14){row.en=dd;C.prox.push(row)}}
+  C[it.sku]=row;
+ }
+ const sug=new Set(C.sug.map(r=>r.sku));
+ for(const a of ALM)for(const it of ITEMS){
+  const k=a.k,st=S.tot(k,it.sku),us=S.usable(k,it.sku,HOY),val=S.L(k,it.sku).reduce((t,l)=>t+l.q*l.c,0);
+  let r;
+  if(a.t==='c'){const c=C[it.sku].c;r={alm:k,sku:it.sku,st,us,c,cov:c>0?us/c:Infinity,PR:C[it.sku].PR,MX:C[it.sku].MX,pend:C[it.sku].tr,val};
+   r.e=us<=0?'ago':sug.has(it.sku)?'com':r.cov>60?'exc':'ok'}
+  else{const c=S.cU(k,it.sku,d),pend=S.envTr(it.sku,k)+S.reqP(it.sku,k),PR=Math.ceil(c*4),MX=Math.ceil(c*12);
+   r={alm:k,sku:it.sku,st,us,c,cov:c>0?us/c:Infinity,PR,MX,pend,val};
+   r.e=c<=0&&st<=0?'na':us<=0?'ago':us<=PR?(us+pend>PR?'cam':'ped'):c>0&&r.cov>30?'exc':'ok';
+   if(c>0&&us+pend<=PR&&MX-us-pend>=1)(C.pide[k]=C.pide[k]||[]).push({sku:it.sku,us,pend,c,PR,MX,q:MX-us-pend})}
+  C.st[k+'|'+it.sku]=r;
+  for(const l of S.L(k,it.sku))if(l.q>0)C.lots.push({alm:k,sku:it.sku,lote:l.lote,cad:l.cad,dias:l.cad-HOY,q:l.q,val:l.q*l.c});
+ }
+ C.sug.sort((a,b)=>a.dias-b.dias);C.prox.sort((a,b)=>a.en-b.en);C.lots.sort((a,b)=>a.cad-b.cad);
+ const sal=S.movs.filter(m=>m.t==='SAL');
+ C.sumW=(a,b,f)=>sal.reduce((t,m)=>t+(m.d>=a&&m.d<=b&&(!f||f(m))?m.q*m.c:0),0);
+ C.kpi.val=[...S.lots.values()].reduce((t,ls)=>t+ls.reduce((u,l)=>u+l.q*l.c,0),0);
+ C.kpi.sug=C.sug.reduce((t,r)=>t+r.imp,0);
+ const r30=S.reqs.filter(r=>r.d>=HOY-29&&r.st!=='P');let sol=0,sur=0;for(const r of r30)for(const l of r.lines){sol+=l.q;sur+=Math.min(l.s,l.q)}
+ C.kpi.serv=sol?sur/sol:1;
+ return C;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={build,calc,ITEMS,ALM,UNI,AREAS,PROV,IT,AL,AR,PV,CATS,HOY,DAYS,iso,dow};
+</script>
+<script>
+{
+// ===== utilidades =====
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NF=new Intl.NumberFormat('es-MX'),MF=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0}),MF2=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',minimumFractionDigits:2,maximumFractionDigits:2});
+const n0=v=>NF.format(Math.round(v)),m0=v=>MF.format(v),m2=v=>MF2.format(v),pct=v=>Math.round(v*100)+' %';
+const n1=v=>isFinite(v)?v.toLocaleString('es-MX',{maximumFractionDigits:1}):'—';
+const T0=Date.UTC(2026,8,14),dt=i=>new Date(T0+i*864e5);
+const DF=new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',timeZone:'UTC'}),DFY=new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}),DFW=new Intl.DateTimeFormat('es-MX',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+const fd=i=>DF.format(dt(i)),fdy=i=>DFY.format(dt(i)),fdw=i=>DFW.format(dt(i));
+const hh=h=>String(Math.floor(h/60)).padStart(2,'0')+':'+String(h%60).padStart(2,'0');
+const when=(d,h)=>`${d===HOY?'Hoy':d===HOY-1?'Ayer':fdw(d)} · ${hh(h)}`;
+const dayOf=v=>Math.round((Date.parse(v)-T0)/864e5);
+const nowH=()=>{const t=new Date();return t.getHours()*60+t.getMinutes()};
+const pl=(n,a,b)=>n===1?a:b;
+const uq=(sku,q)=>n0(q)+' '+IT[sku].u+(Math.round(q)===1?'':'s');
+const I=(n,st='')=>`<svg class="i"${st?` style="${st}"`:''}><use href="#i-${n}"/></svg>`;
+const PL={ago:['Agotado','mg'],ped:['Por pedir','mgo'],cam:['En camino','br'],ok:['Suficiente','ok'],exc:['Exceso','sea'],na:['Sin uso','ok'],com:['Comprar','mgo'],P:['Pendiente','mgo'],S:['Surtida','sea'],X:['Surtida parcial','br'],T:['En tránsito','br'],R:['Recibido','ok'],ven:['Vencido','mg']};
+const pill=k=>`<span class="pill p-${PL[k][1]}">${PL[k][0]}</span>`;
+const itBtn=sku=>`<button type="button" class="lnk" data-sku="${esc(sku)}">${esc(IT[sku].n)}</button>`;
+const bars=(rows,fmt)=>{const mx=Math.max(1,...rows.map(r=>r.v));return rows.length?rows.map(r=>`<div class="bar"><span>${r.l}</span><span class="bt"><i style="width:${(r.v/mx*100).toFixed(1)}%"></i></span><span class="bv">${fmt(r.v)}</span></div>`).join(''):empty('chart','Sin datos en este periodo.')};
+const empty=(ic,t)=>`<div class="empty"><span>${I(ic)}</span><div>${t}</div></div>`;
+const ini=n=>n.split(' ').map(x=>x[0]).slice(0,2).join('');
+
+// ===== estado =====
+const KEY='almacenes-demo-v2';
+let OPS=[];try{OPS=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(OPS))OPS=[]}catch(e){OPS=[]}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(OPS))}catch(e){}};
+let S,C,UPD=null,LAST='';
+const F={role:'red',page:'panel',pg:0,ex:{q:'',cat:'',e:''},mv:{q:'',t:'',a:'',d1:'2026-09-14',d2:'2026-12-12',u:false},co:{p:'30',i:'',a:'URG'},ca:{f:'90'},cn:{cat:''},xp:{d1:'2026-09-14',d2:'2026-12-12',u:false},tx:'CEN'};
+const DR={req:{},vale:{},cnt:{},surt:{},rcu:{},sel:null};
+const ROLES=[{k:'red',n:'Dirección',a:null},{k:'central',n:'Almacén Central',a:'CEN'},{k:'norte',n:'Unidad Norte',a:'NTE'},{k:'sur',n:'Unidad Sur',a:'SUR'},{k:'oriente',n:'Unidad Oriente',a:'ORI'},{k:'poniente',n:'Unidad Poniente',a:'PTE'}];
+const RK=Object.fromEntries(ROLES.map(r=>[r.k,r])),RA=Object.fromEntries(ROLES.filter(r=>r.a).map(r=>[r.a,r.k]));
+const TY=r=>r==='red'?'red':r==='central'?'central':'unidad';
+const NAV={
+ red:[['Tablero',[['panel','Panel de la red','panel']]],['Análisis',[['existencias','Existencias','box'],['consumo','¿Dónde se usó?','chart'],['caducidades','Caducidades','clock'],['movimientos','Movimientos','list']]],['Integración',[['catalogo','Catálogo','book'],['exportar','Exportar a ALPHA','export']]]],
+ central:[['Tablero',[['panel','Panel del central','panel']]],['Procesos',[['surtir','Surtir requisiciones','truck'],['compras','Compras','cart'],['conteo','Conteo y bajas','count']]],['Consultas',[['existencias','Existencias','box'],['caducidades','Caducidades','clock'],['movimientos','Movimientos','list']]]],
+ unidad:[['Tablero',[['panel','Panel de la unidad','panel']]],['Procesos',[['pedir','Pedir al central','req'],['recibir','Recibir envíos','in'],['entregar','Entregar a áreas','out'],['conteo','Conteo y bajas','count']]],['Consultas',[['existencias','Existencias','box'],['movimientos','Movimientos','list']]]]};
+for(const t in NAV)NAV[t].push(['Ayuda',[['guia','Guía de la demo','help']]]);
+const ALMK=()=>RK[F.role].a;
+
+function rebuild(){S=build(OPS);C=calc(S);let bad=0;if(S.bad.length){bad=S.bad.length;OPS=OPS.filter(o=>!S.bad.includes(o));save()}render();return bad}
+function addOps(ops,msg){const g=Date.now(),h=nowH();for(const o of ops){o.g=g;o.h=h;OPS.push(o)}save();const bad=rebuild();toast(bad?`${msg}. ${bad} ${pl(bad,'registro no procedió','registros no procedieron')} por falta de existencia.`:msg,true)}
+function undo(){if(!OPS.length){toast('No hay registros capturados');return}const g=OPS[OPS.length-1].g;while(OPS.length&&OPS[OPS.length-1].g===g)OPS.pop();save();rebuild();toast('Se deshizo el último registro')}
+let tT;function toast(m,u){$('#t-msg').textContent=m;$('#t-undo').hidden=!u;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>{$('#toast').hidden=true},u?8000:4000)}
+
+// descargas: capacidad de la página publicada o descarga normal fuera de ella
+let DL=null;try{window.claude?.use?.('downloads')?.then(d=>{DL=d}).catch(()=>{})}catch(e){}
+async function saveFile(name,blob){
+ if(DL){try{await DL.save({filename:name,data:blob});toast('Archivo listo: '+name);return}catch(e){const c=e&&e.code;if(c==='declined'){toast('Descarga cancelada');return}if(c==='rate_limited'){toast('Espera un momento y vuelve a intentarlo');return}if(c==='host_unavailable'){toast('Esta app no guarda archivos: ábrela en un navegador');return}}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Descargando '+name);
+}
+
+// ===== navegación =====
+function route(){
+ const [r,p]=location.hash.slice(1).split('-');
+ F.role=RK[r]?r:'red';const pages=NAV[TY(F.role)].flatMap(g=>g[1].map(x=>x[0]));F.page=pages.includes(p)?p:'panel';F.pg=0;render();
+}
+function badge(t,p,a){
+ if(t==='red'&&p==='caducidades')return C.lots.filter(l=>l.dias<=30).length;
+ if(t==='central'){if(p==='surtir')return S.reqs.filter(r=>r.st==='P').length;if(p==='compras')return C.sug.length;if(p==='conteo')return C.lots.filter(l=>l.alm==='CEN'&&l.dias<0).length}
+ if(t==='unidad'){if(p==='pedir')return(C.pide[a]||[]).length;if(p==='recibir')return S.envs.filter(e=>e.st==='T'&&e.dst===a).length;if(p==='conteo')return C.lots.filter(l=>l.alm===a&&l.dias<0).length}
+ return 0;
+}
+function render(){
+ const t=TY(F.role),a=ALMK();
+ $('#role').value=F.role;
+ const who=a?AL[a]:{r:'Dirección de abasto',p:'Vista de toda la red'};
+ $('#person').innerHTML=`<span class="av" style="background:${a==='CEN'?'#2e83a6':a?'#a8551b':'#d6127e'}">${esc(ini(a?who.r:'Dirección Abasto'))}</span><div><b>${esc(who.r)}</b><small>${esc(who.p)}${a&&a!=='CEN'?' · '+esc(AL[a].n):''}</small></div>`;
+ $('#nav').innerHTML=NAV[t].map(([g,items])=>`<div><h4>${g}</h4>${items.map(([p,l,ic])=>{const b=badge(t,p,a);return `<a href="#${F.role}-${p}"${p===F.page?' aria-current="page"':''}>${I(ic)}<span>${l}</span>${b?`<span class="bd">${b}</span>`:''}</a>`}).join('')}</div>`).join('');
+ const u=S.movs.length-S.simN;$('#ft-n').textContent=u?`Capturados aquí: ${n0(u)} renglones.`:'';
+ UPD=null;const o=PAGES[t][F.page](a);
+ const key=F.role+'-'+F.page;
+ $('#main').innerHTML=`<div class="crumb">${I(t==='red'?'net':t==='central'?'ware':'unit','width:16px;height:16px')}${esc(RK[F.role].n)}<span aria-hidden="true">›</span>${esc(NAV[t].flatMap(g=>g[1]).find(x=>x[0]===F.page)[1])}</div><div class="head"><div><h1>${o.t}</h1>${o.s?`<p>${o.s}</p>`:''}</div>${o.a?`<div class="filters">${o.a}</div>`:''}</div>${help(t+'-'+F.page)}${o.h}`;
+ if(o.after)o.after();
+ if(key!==LAST){window.scrollTo(0,0);LAST=key}
+}
+
+// ===== bitácora =====
+const DIC={REQ:'req',ENV:'truck',RCU:'in',SAL:'out',ENT:'cart',AJS:'count',AJE:'count',OC:'cart',DIF:'alert'};
+function docs(a,n){
+ const m=new Map();
+ for(const x of S.movs){if(x.t==='INI'||(a&&x.alm!==a))continue;let o=m.get(x.folio);if(!o){o={d:x.d,h:x.h,folio:x.folio,t:x.t,alm:x.alm,dst:x.dst,area:x.area,ref:x.ref,oc:x.oc,prov:x.prov,con:x.con,usr:x.usr,u:x.u,n:0,v:0};m.set(x.folio,o)}o.n++;o.v+=x.q*x.c}
+ for(const r of S.reqs)if(!a||r.alm===a)m.set(r.folio,{d:r.d,h:r.h,folio:r.folio,t:'REQ',alm:r.alm,usr:r.usr,u:r.u,n:r.lines.length,st:r.st});
+ if(!a||a==='CEN')for(const o of S.ocs)m.set(o.folio,{d:o.d,h:o.h,folio:o.folio,t:'OC',alm:'CEN',prov:o.prov,usr:o.usr,u:o.u,n:o.lines.length});
+ return [...m.values()].sort((x,y)=>y.d-x.d||y.h-x.h).slice(0,n);
+}
+function docTxt(o){
+ if(o.t==='REQ')return `Pidió ${o.n} ${pl(o.n,'insumo','insumos')} al central (${esc(o.folio)})`;
+ if(o.t==='ENV')return `Surtió ${esc(o.ref)} y lo envió a ${esc(AL[o.dst].n)}`;
+ if(o.t==='RCU')return `Recibió el envío ${esc(o.ref)} del central`;
+ if(o.t==='SAL')return `Entregó ${o.n} ${pl(o.n,'renglón','renglones')} a ${esc(AR[o.area].n)} · ${m0(o.v)}`;
+ if(o.t==='ENT')return `Recibió la compra ${esc(o.oc)} de ${esc(PV[o.prov].n)}`;
+ if(o.t==='OC')return `Generó la orden ${esc(o.folio)} a ${esc(PV[o.prov].n)}`;
+ if(o.folio.startsWith('CF'))return `Conteo físico ${esc(o.folio)} con ${o.n} ${pl(o.n,'ajuste','ajustes')}`;
+ return `${esc(o.con)} (${esc(o.folio)})`;
+}
+const tl=(list,showA)=>list.length?`<ul class="tl">${list.map(o=>`<li><span class="d">${I(DIC[o.t]||'box')}</span><div><span class="x">${docTxt(o)}</span>${o.u?' <span class="pill p-sea">capturado</span>':''}<small>${when(o.d,o.h)} · ${esc(o.usr||'')}${showA?' · '+esc(AL[o.alm].c):''}</small></div></li>`).join('')}</ul>`:empty('list','Sin actividad.');
+
+// ===== gráfica semanal por unidad =====
+function niceMax(v){if(v<=0)return 1;const p=10**Math.floor(Math.log10(v)),s=v/p<=2?p/4:v/p<=5?p/2:p;return Math.ceil(v/s)*s}
+function chartW(){
+ const svg=$('#ch-w');if(!svg)return;
+ const W=Math.max(300,svg.clientWidth||600),H=W<520?240:290;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+ const K=UNI.map(u=>u.k),data=Array.from({length:12},(_,i)=>{const o={a:(i+1)*7};for(const k of K)o[k]=0;return o});
+ for(const m of S.movs)if(m.t==='SAL'&&m.d>=7)data[Math.floor(m.d/7)-1][m.alm]+=m.q*m.c;
+ const mx=niceMax(Math.max(...data.map(o=>K.reduce((t,k)=>t+o[k],0))));
+ const ml=58,mr=80,mt=10,mb=30,cw=(W-ml-mr)/12,bw=Math.min(44,cw*.66),y=v=>mt+(H-mt-mb)*(1-v/mx);
+ let s='';
+ for(const t of [0,mx/2,mx])s+=`<line x1="${ml}" x2="${W-mr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${ml-8}" y="${y(t)+4}" text-anchor="end" class="ax">${t?'$'+n0(t/1000)+' mil':'0'}</text>`;
+ const ev=W<520?4:W<820?2:1;
+ data.forEach((o,i)=>{let acc=0;const x=ml+i*cw+(cw-bw)/2;
+  K.forEach((k,j)=>{const v=o[k];if(!v)return;const y1=y(acc+v),y0=y(acc);s+=`<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,y0-y1-1).toFixed(1)}" rx="${j===K.length-1?3:0}" fill="var(--u${k})"><title>${esc(AL[k].n)}, semana del ${fd(o.a)}: ${m0(v)}</title></rect>`;acc+=v});
+  if(i===11)s+=`<text x="${(x+bw/2).toFixed(1)}" y="${H-9}" text-anchor="middle" class="ax">en curso</text>`;else if(i%ev===0&&i<11-(ev>1?1:0))s+=`<text x="${(x+bw/2).toFixed(1)}" y="${H-9}" text-anchor="middle" class="ax">${fd(o.a)}</text>`});
+ let acc=0;const o=data[11];for(const k of K){const v=o[k],y0=y(acc),y1=y(acc+v);acc+=v;if(y0-y1>=13)s+=`<text x="${W-mr+8}" y="${((y0+y1)/2+4).toFixed(1)}" class="lb">${esc(AL[k].c)}</text>`}
+ svg.innerHTML=s;
+}
+const roW=new ResizeObserver(()=>{if(S&&$('#ch-w'))chartW()});
+
+// ===== tarjetas comunes =====
+const kpis=list=>`<div class="kpis">${list.map(([ic,l,v,n,hot])=>`<div class="kpi${hot?' hot':''}"><div class="t"><span>${I(ic)}</span>${l}</div><b>${v}</b><small>${n}</small></div>`).join('')}</div>`;
+const flow=steps=>`<div class="flow">${steps.map((s,i)=>`<div class="step${s.on?' on':''}"><div class="n"><i>${i+1}</i>${s.k}</div><span class="ic">${I(s.ic)}</span><b>${s.v}</b><span class="l">${s.l}</span><small>${s.d||''}</small>${s.go?`<div class="go"><a class="lnk" href="#${s.go[0]}" style="display:inline-flex;align-items:center;gap:6px">${s.go[1]} ${I('arrow','width:16px;height:16px')}</a></div>`:''}</div>`).join('')}</div>`;
+const lastDays=n=>docs(null,99999).filter(o=>o.d>HOY-n);
+
+// ===== Dirección: panel de la red =====
+function pRed(){
+ const c30=C.sumW(HOY-29,HOY),p30=C.sumW(HOY-59,HOY-30),dl=c30/p30-1;
+ const l90=C.lots.filter(l=>l.dias<=90),venc=l90.filter(l=>l.dias<0);
+ const rp=S.reqs.filter(r=>r.st==='P'),et=S.envs.filter(e=>e.st==='T'),ago=Object.values(C.st).filter(r=>r.e==='ago'&&r.alm!=='CEN');
+ const d7=lastDays(7),rec7=d7.filter(o=>o.t==='RCU'),dif7=S.envs.filter(e=>e.rd>HOY-7&&e.lines.some(l=>l.r<l.q)).length,vs7=d7.filter(o=>o.t==='SAL');
+ const envHoy=S.envs.filter(e=>e.d===HOY);
+ const units=UNI.map(u=>{const a=u.k,pide=(C.pide[a]||[]).length,et2=et.filter(e=>e.dst===a).length,ag=ago.filter(r=>r.alm===a).length,last=docs(a,1)[0],c=C.sumW(HOY-29,HOY,m=>m.alm===a),rq=rp.filter(r=>r.alm===a).length;
+  return `<div class="card unitc"><div class="tp"><span class="sw" style="background:var(--u${a})"></span><div><h3>${esc(u.n)}</h3><small class="mute">${esc(u.r)} · ${u.a.length} áreas</small></div></div>
+  <div class="tags">${pide?`<span class="pill p-mgo">${pide} por pedir</span>`:''}${rq?`<span class="pill p-br">Requisición en espera</span>`:''}${et2?`<span class="pill p-br">${et2} ${pl(et2,'envío','envíos')} por recibir</span>`:''}${ag?`<span class="pill p-mg">${ag} ${pl(ag,'agotado','agotados')}</span>`:''}${!pide&&!et2&&!ag&&!rq?'<span class="pill p-ok">Al día</span>':''}</div>
+  <div><small class="mute">Consumo 30 días</small><br><b style="font-size:22px">${m0(c)}</b></div>
+  <small class="mute">Última actividad: ${last?esc(when(last.d,last.h)):'—'}</small>
+  <a class="lnk" href="#${RA[a]}-panel" style="display:inline-flex;gap:6px;align-items:center">Entrar como ${esc(u.c)} ${I('arrow','width:16px;height:16px')}</a></div>`}).join('');
+ const ar=AREAS.map(a=>({l:esc(a.n),v:C.sumW(HOY-29,HOY,m=>m.area===a.k)})).filter(r=>r.v).sort((x,y)=>y.v-x.v);
+ const top={};for(const m of S.movs)if(m.t==='SAL'&&m.d>=HOY-29)top[m.sku]=(top[m.sku]||0)+m.q*m.c;
+ return {t:`${C.sug.length?C.sug.length+' '+pl(C.sug.length,'insumo','insumos')+' por comprar':'Compras al día'} y ${et.length} ${pl(et.length,'envío','envíos')} en camino a las unidades`,
+  s:`El central surtió ${pct(C.kpi.serv)} de lo que pidieron las unidades en 30 días. Hay ${ago.length} ${pl(ago.length,'insumo agotado','insumos agotados')} en unidades y ${venc.length} ${pl(venc.length,'lote vencido','lotes vencidos')} por dar de baja.`,
+  h:`${kpis([['box','Valor del inventario',m0(C.kpi.val),'Central y 4 unidades'],['chart','Consumo últimos 30 días',m0(c30),`${dl>=0?'+':'−'}${Math.abs(Math.round(dl*100))} % contra los 30 días previos`],['cart','Compra sugerida hoy',m0(C.kpi.sug),`${C.sug.length} insumos con ${new Set(C.sug.map(r=>r.p)).size} proveedores`,1],['clock','Por caducar en 90 días',m0(l90.reduce((t,l)=>t+l.val,0)),`${l90.length} lotes, ${venc.length} ${pl(venc.length,'vencido','vencidos')}`,venc.length]])}
+  <section class="card"><div class="ch"><div><h2>Flujo de abasto de la red</h2><p>Así circulan hoy los insumos del central a las áreas</p></div></div>
+  ${flow([{k:'Unidades piden',ic:'req',v:rp.length,l:pl(rp.length,'requisición por surtir','requisiciones por surtir'),d:rp.map(r=>esc(r.folio)).join(', ')||'Nada pendiente',on:rp.length,go:['central-surtir','Surtir']},
+   {k:'Central surte',ic:'truck',v:envHoy.length,l:pl(envHoy.length,'envío preparado hoy','envíos preparados hoy'),d:`${pct(C.kpi.serv)} surtido en 30 días`},
+   {k:'En camino',ic:'truck',v:et.length,l:pl(et.length,'envío en tránsito','envíos en tránsito'),d:et.map(e=>'a '+esc(AL[e.dst].c)).join(', ')||'Sin envíos'},
+   {k:'Unidades reciben',ic:'in',v:rec7.length,l:'recepciones en 7 días',d:`${dif7} con diferencias`,on:dif7},
+   {k:'Áreas consumen',ic:'out',v:vs7.length,l:'vales de entrega en 7 días',d:m0(C.sumW(HOY-6,HOY))+' entregado'}])}</section>
+  <section class="card"><div class="ch"><div><h2>Consumo semanal por unidad</h2><p>Entregas a las áreas valuadas a costo de lote · últimas 12 semanas</p></div></div><svg id="ch-w" role="img" aria-label="Consumo semanal por unidad" style="display:block;width:100%"></svg></section>
+  <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))">${units}</div>
+  <div class="grid2"><section class="card"><div class="ch"><h2>¿Dónde se usó? · 30 días</h2><a href="#red-consumo">Ver detalle</a></div>${bars(ar,m0)}</section>
+  <section class="card"><div class="ch"><h2>Insumos con mayor consumo</h2></div>${bars(Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,7).map(([k,v])=>({l:itBtn(k),v})),m0)}</section></div>
+  <section class="card"><div class="ch"><h2>Actividad reciente de la red</h2></div>${tl(docs(null,10),true)}</section>`,
+  after(){roW.disconnect();roW.observe($('#ch-w'));chartW()}};
+}
+
+// ===== Almacén central: panel =====
+function pCentral(){
+ const rp=S.reqs.filter(r=>r.st==='P'),ot=S.ocs.filter(o=>o.st==='T').sort((a,b)=>a.eta-b.eta),hoyOC=ot.filter(o=>o.eta<=HOY);
+ const val=ITEMS.reduce((t,it)=>t+C.st['CEN|'+it.sku].val,0),ag=ITEMS.filter(it=>C.st['CEN|'+it.sku].e==='ago');
+ const lastC=S.conts.filter(c=>c.alm==='CEN').slice(-1)[0],venc=C.lots.filter(l=>l.alm==='CEN'&&l.dias<0).length;
+ const att=ITEMS.map(it=>C.st['CEN|'+it.sku]).filter(r=>r.e==='ago'||r.e==='com');
+ return {t:rp.length?`${rp.length} ${pl(rp.length,'requisición espera','requisiciones esperan')} surtido`:'Sin requisiciones pendientes',
+  s:`El central compra a los proveedores y surte a las 4 unidades. Hoy ${C.sug.length} insumos tocan su punto de reorden y hay ${ot.length} ${pl(ot.length,'orden','órdenes')} de compra en camino.`,
+  h:`${flow([{k:'Recibir pedidos',ic:'req',v:rp.length,l:pl(rp.length,'requisición pendiente','requisiciones pendientes'),d:rp.map(r=>esc(r.folio)).join(', ')||'Al día',on:rp.length,go:['central-surtir','Surtir']},
+   {k:'Surtir y enviar',ic:'truck',v:S.envs.filter(e=>e.d===HOY).length,l:'envíos hoy',d:`${pct(C.kpi.serv)} de lo pedido en 30 días`},
+   {k:'Comprar',ic:'cart',v:C.sug.length,l:'insumos por comprar',d:m0(C.kpi.sug),on:C.sug.length,go:['central-compras','Generar órdenes']},
+   {k:'Recibir compras',ic:'in',v:ot.length,l:'órdenes en camino',d:hoyOC.length?`${hoyOC.length} ${pl(hoyOC.length,'llega hoy o está atrasada','llegan hoy o están atrasadas')}`:ot[0]?'Próxima: '+fd(ot[0].eta):'Sin pendientes',on:hoyOC.length,go:['central-compras','Recibir']},
+   {k:'Contar',ic:'count',v:venc,l:pl(venc,'lote vencido','lotes vencidos'),d:lastC?'Último conteo: '+fd(lastC.d):'Sin conteos',go:['central-conteo','Conteo y bajas']}])}
+  ${kpis([['ware','Existencia del central',m0(val),`${ITEMS.length} insumos`],['truck','Nivel de servicio',pct(C.kpi.serv),'De lo pedido por las unidades, 30 días'],['cart','Compra sugerida',m0(C.kpi.sug),`${C.sug.length} insumos`,C.sug.length],['alert','Agotados en el central',n0(ag.length),ag.length?ag.map(it=>esc(it.n)).slice(0,2).join(', '):'Ninguno',ag.length]])}
+  <div class="grid2"><section class="card"><div class="ch"><h2>Requisiciones por surtir</h2><a href="#central-surtir">Ir a surtir</a></div>${rp.length?`<ul class="tl">${rp.map(r=>`<li><span class="d">${I('req')}</span><div><span class="x">${esc(r.folio)} · ${esc(AL[r.alm].n)}</span><small>${r.lines.length} insumos · pidió ${esc(r.usr)} · ${when(r.d,r.h)}</small></div></li>`).join('')}</ul>`:empty('check','Todas las requisiciones están surtidas.')}</section>
+  <section class="card"><div class="ch"><h2>Bitácora del central</h2></div>${tl(docs('CEN',8))}</section></div>
+  <section class="card"><div class="ch"><div><h2>Insumos del central que requieren atención</h2><p>Agotados o en punto de reorden de compra</p></div></div><div class="scroll"><table><thead><tr><th>Insumo</th><th class="r">Existencia</th><th class="r">Consumo red por día</th><th class="r">Alcanza</th><th class="r">Compra en camino</th><th>Estado</th></tr></thead><tbody>${att.map(r=>`<tr><td class="w">${itBtn(r.sku)}</td><td class="r">${uq(r.sku,r.st)}</td><td class="r">${n1(r.c)}</td><td class="r">${isFinite(r.cov)?n1(r.cov)+' días':'—'}</td><td class="r">${n0(r.pend)}</td><td>${pill(r.e)}</td></tr>`).join('')||`<tr><td colspan="6">${empty('check','Todo en orden.')}</td></tr>`}</tbody></table></div></section>`};
+}
+
+// ===== Unidad: panel =====
+function pUnit(a){
+ const u=AL[a],pide=C.pide[a]||[],et=S.envs.filter(e=>e.st==='T'&&e.dst===a),rq=S.reqs.filter(r=>r.alm===a),rp=rq.filter(r=>r.st==='P'),lr=rq.slice(-1)[0];
+ const vs=docs(a,99999).filter(o=>o.t==='SAL'&&o.d>HOY-7),lastC=S.conts.filter(c=>c.alm===a).slice(-1)[0];
+ const rows=ITEMS.map(it=>C.st[a+'|'+it.sku]),ago=rows.filter(r=>r.e==='ago'),att=rows.filter(r=>['ago','ped','cam'].includes(r.e));
+ const val=rows.reduce((t,r)=>t+r.val,0),c30=C.sumW(HOY-29,HOY,m=>m.alm===a),l90=C.lots.filter(l=>l.alm===a&&l.dias<=90),venc=l90.filter(l=>l.dias<0);
+ const parts=[];if(et.length)parts.push(`${et.length} ${pl(et.length,'envío','envíos')} por recibir`);if(pide.length)parts.push(`${pide.length} ${pl(pide.length,'insumo','insumos')} por pedir`);if(venc.length)parts.push(`${venc.length} ${pl(venc.length,'lote vencido','lotes vencidos')}`);
+ const ar=u.a.map(k=>({l:esc(AR[k].n),v:C.sumW(HOY-29,HOY,m=>m.alm===a&&m.area===k)})).sort((x,y)=>y.v-x.v);
+ const r=F.role;
+ return {t:parts.length?`${esc(u.n)}: ${parts.join(' y ')}`:`${esc(u.n)} está al día`,
+  s:`${esc(u.r)} registra aquí cada paso: pide al central, recibe lo que llega, entrega a ${u.a.map(k=>AR[k].n.toLowerCase()).join(', ')} y cuenta su anaquel.`,
+  h:`${flow([{k:'Pedir al central',ic:'req',v:pide.length,l:pl(pide.length,'insumo bajo su reorden','insumos bajo su reorden'),d:'Se sugiere cubrir 12 días',on:pide.length,go:[r+'-pedir','Hacer pedido']},
+   {k:'Central surte',ic:'truck',v:rp.length,l:pl(rp.length,'requisición en espera','requisiciones en espera'),d:lr?`Última: ${esc(lr.folio)}, ${PL[lr.st][0].toLowerCase()}`:'Sin requisiciones'},
+   {k:'Recibir',ic:'in',v:et.length,l:pl(et.length,'envío por recibir','envíos por recibir'),d:et.map(e=>esc(e.folio)).join(', ')||'Nada en camino',on:et.length,go:[r+'-recibir','Recibir']},
+   {k:'Entregar a áreas',ic:'out',v:vs.length,l:'vales en 7 días',d:m0(vs.reduce((t,o)=>t+o.v,0))+' entregado',go:[r+'-entregar','Entregar']},
+   {k:'Contar',ic:'count',v:venc.length,l:pl(venc.length,'lote vencido','lotes vencidos'),d:lastC?'Último conteo: '+fd(lastC.d):'Sin conteos',on:venc.length,go:[r+'-conteo','Contar']}])}
+  ${kpis([['box','Valor de la existencia',m0(val),`${rows.filter(x=>x.st>0).length} insumos con existencia`],['chart','Consumo últimos 30 días',m0(c30),`${u.a.length} áreas atendidas`],['alert','Insumos agotados',n0(ago.length),ago.map(x=>esc(IT[x.sku].n)).slice(0,2).join(', ')||'Ninguno',ago.length],['clock','Por caducar en 90 días',m0(l90.reduce((t,l)=>t+l.val,0)),`${l90.length} lotes`]])}
+  <div class="grid2"><section class="card"><div class="ch"><h2>Bitácora de la unidad</h2><p></p></div>${tl(docs(a,9))}</section>
+  <section class="card"><div class="ch"><h2>¿Dónde se usó? · 30 días</h2></div>${bars(ar,m0)}</section></div>
+  <section class="card"><div class="ch"><div><h2>Insumos que requieren atención</h2><p>Agotados, por pedir o con pedido en camino</p></div></div><div class="scroll"><table><thead><tr><th>Insumo</th><th class="r">Existencia</th><th class="r">Consumo por día</th><th class="r">Alcanza</th><th class="r">Reorden</th><th class="r">Pedido o en camino</th><th>Estado</th></tr></thead><tbody>${att.map(x=>`<tr><td class="w">${itBtn(x.sku)}</td><td class="r">${uq(x.sku,x.st)}</td><td class="r">${n1(x.c)}</td><td class="r">${isFinite(x.cov)?n1(x.cov)+' días':'—'}</td><td class="r">${n0(x.PR)}</td><td class="r">${n0(x.pend)}</td><td>${pill(x.e)}</td></tr>`).join('')||`<tr><td colspan="7">${empty('check','Todo en orden.')}</td></tr>`}</tbody></table></div></section>`};
+}
+
+// ===== Unidad: pedir al central =====
+function pPedir(a){
+ if(!DR.req[a])DR.req[a]=(C.pide[a]||[]).map(p=>({sku:p.sku,q:p.q}));
+ const L=DR.req[a],nf=(S.n.RQ[a]||0)+1;
+ const opts=ITEMS.filter(it=>!L.some(l=>l.sku===it.sku)).map(it=>`<option value="${it.sku}">${esc(it.n)}</option>`).join('');
+ const mine=S.reqs.filter(r=>r.alm===a).slice(-10).reverse();
+ return {t:'Pedir insumos al central',s:'La requisición llega al Almacén Central, que la surte y la envía. El sistema sugiere lo que falta para cubrir 12 días de consumo.',
+  h:`<section class="doc"><div class="dh"><div><b>Requisición nueva · RQ-${a}-${String(nf).padStart(4,'0')}</b><br><small class="mute">${esc(AL[a].n)} → Almacén Central · solicita ${esc(AL[a].r)}</small></div><button type="button" class="b2" data-act="rq-sug">${I('reset')}Volver a sugerir</button></div>
+  <div class="scroll"><table><thead><tr><th>Insumo</th><th class="r">Existencia</th><th class="r">En camino</th><th class="r">Consumo por día</th><th class="r">Sugerido</th><th class="r">Pedir</th><th></th></tr></thead><tbody>${L.map(l=>{const x=C.st[a+'|'+l.sku],sg=(C.pide[a]||[]).find(p=>p.sku===l.sku);return `<tr><td class="w">${itBtn(l.sku)}<br><small class="mute">${esc(IT[l.sku].u)}</small></td><td class="r">${n0(x.us)}</td><td class="r">${n0(x.pend)}</td><td class="r">${n1(x.c)}</td><td class="r">${sg?n0(sg.q):'—'}</td><td class="r"><input class="qin" type="number" min="0" step="1" inputmode="numeric" value="${l.q}" data-dr="rq" data-s="${l.sku}" aria-label="Cantidad de ${esc(IT[l.sku].n)}"></td><td><button type="button" class="bx b2" data-act="rq-del" data-s="${l.sku}" aria-label="Quitar">${I('x')}</button></td></tr>`}).join('')||`<tr><td colspan="7">${empty('req','Ningún insumo bajo su punto de reorden. Agrega lo que necesites.')}</td></tr>`}</tbody></table></div>
+  <div class="df"><div class="filters"><label for="rq-add">Agregar insumo<select id="rq-add">${opts}</select></label><button type="button" data-act="rq-add">${I('plus')}Agregar</button><label for="rq-nota">Nota<input id="rq-nota" placeholder="Opcional" autocomplete="off"></label></div><button type="button" class="b1" data-act="rq-send" ${L.length?'':'disabled'}>${I('arrow')}Enviar requisición (${L.length} ${pl(L.length,'insumo','insumos')})</button></div></section>
+  <section class="card"><div class="ch"><h2>Mis requisiciones</h2></div><div class="scroll"><table><thead><tr><th>Folio</th><th>Pedida</th><th class="r">Insumos</th><th>Estado</th><th class="r">Surtido</th><th>Envío</th><th>Recepción</th></tr></thead><tbody>${mine.map(r=>{const sol=r.lines.reduce((t,l)=>t+l.q,0),sur=r.lines.reduce((t,l)=>t+Math.min(l.s,l.q),0),e=S.envs.find(x=>x.folio===r.env);return `<tr><td><b>${esc(r.folio)}</b>${r.u?' <span class="pill p-sea">capturada</span>':''}</td><td>${when(r.d,r.h)}</td><td class="r">${r.lines.length}</td><td>${pill(r.st)}</td><td class="r">${r.st==='P'?'—':pct(sol?sur/sol:0)}</td><td>${e?esc(e.folio):'—'}</td><td>${e?(e.st==='R'?'Recibido '+esc(when(e.rd,e.rh)):pill('T')):'—'}</td></tr>`}).join('')}</tbody></table></div></section>`};
+}
+
+// ===== Unidad: recibir envíos =====
+function pRecibir(a){
+ const et=S.envs.filter(e=>e.st==='T'&&e.dst===a),hist=S.envs.filter(e=>e.st==='R'&&e.dst===a).slice(-8).reverse();
+ return {t:'Recibir envíos del central',s:'Confirma lo que llegó. Si falta algo, escribe la cantidad que sí llegó y queda registrada la diferencia.',
+  h:(et.map(e=>{const D=DR.rcu[e.folio]||(DR.rcu[e.folio]={});return `<section class="doc"><div class="dh"><div><b>Envío ${esc(e.folio)}</b> ${pill('T')}<br><small class="mute">Requisición ${esc(e.req)} · salió del central ${esc(when(e.d,e.h))} · surtió ${esc(e.usr)}</small></div></div>
+   <div class="scroll"><table><thead><tr><th>Insumo</th><th>Lote</th><th class="r">Enviado</th><th class="r">Llegó</th><th class="r">Diferencia</th></tr></thead><tbody>${e.lines.map(l=>{const v=D[l.sku]??l.q;return `<tr><td class="w">${itBtn(l.sku)}</td><td>${l.lots.map(p=>esc(p.lote)+' <small class="mute">cad. '+fdy(p.cad)+'</small>').join('<br>')}</td><td class="r">${uq(l.sku,l.q)}</td><td class="r"><input class="qin" type="number" min="0" max="${l.q}" step="1" inputmode="numeric" value="${v}" data-dr="rcu" data-e="${e.folio}" data-s="${l.sku}" aria-label="Llegó de ${esc(IT[l.sku].n)}"></td><td class="r" id="df-${e.folio}-${l.sku}">${v<l.q?`<span class="pill p-mg">−${n0(l.q-v)}</span>`:'<span class="mute">0</span>'}</td></tr>`}).join('')}</tbody></table></div>
+   <div class="df"><small class="mute">${e.lines.length} renglones · al confirmar entra a la existencia de ${esc(AL[a].n)}</small><button type="button" class="b1" data-act="rcu" data-e="${e.folio}">${I('check')}Confirmar recepción</button></div></section>`}).join('')||`<section class="card">${empty('truck','No hay envíos en camino a esta unidad.')}</section>`)+
+  `<section class="card"><div class="ch"><h2>Recepciones anteriores</h2></div><div class="scroll"><table><thead><tr><th>Envío</th><th>Requisición</th><th>Salió</th><th>Llegó</th><th class="r">Renglones</th><th>Diferencias</th><th>Recibió</th></tr></thead><tbody>${hist.map(e=>{const df=e.lines.filter(l=>l.r<l.q);return `<tr><td><b>${esc(e.folio)}</b></td><td>${esc(e.req)}</td><td>${when(e.d,e.h)}</td><td>${when(e.rd,e.rh)}</td><td class="r">${e.lines.length}</td><td>${df.length?df.map(l=>`<span class="pill p-mgo">${esc(IT[l.sku].n)} −${n0(l.q-l.r)}</span>`).join(' '):'<span class="mute">Sin diferencias</span>'}</td><td>${esc(e.rusr)}</td></tr>`}).join('')}</tbody></table></div></section>`};
+}
+
+// ===== Unidad: entregar a áreas =====
+function pEntregar(a){
+ const u=AL[a];if(!DR.vale[a])DR.vale[a]={area:u.a[0],lines:[{sku:'INY-001',q:''}]};
+ const V=DR.vale[a],nf=(S.n.VS[a]||0)+1;
+ const opt=s=>Object.entries(CATS).map(([k,c])=>`<optgroup label="${esc(c.n)}">${ITEMS.filter(i=>i.cat===k).map(i=>`<option value="${i.sku}"${i.sku===s?' selected':''}>${esc(i.n)}</option>`).join('')}</optgroup>`).join('');
+ const recent=docs(a,99999).filter(o=>o.t==='SAL').slice(0,8);
+ return {t:'Entregar insumos a las áreas',s:'Cada entrega es un vale de salida: descuenta la existencia de la unidad y deja registrado en qué área se usó.',
+  h:`<section class="doc"><div class="dh"><div><b>Vale de salida · VS-${a}-${String(nf).padStart(5,'0')}</b><br><small class="mute">${esc(u.n)} · entrega ${esc(u.r)} · ${fdw(HOY)}</small></div>
+  <div class="filters"><label for="vl-area">Área que recibe<select id="vl-area" data-dr="vl-area">${u.a.map(k=>`<option value="${k}"${k===V.area?' selected':''}>${esc(AR[k].n)}</option>`).join('')}</select></label><label for="vl-rec">Recibe<input id="vl-rec" placeholder="Nombre de quien recibe" autocomplete="off"></label></div></div>
+  <div class="scroll"><table><thead><tr><th>Insumo</th><th class="r">Disponible</th><th class="r">Cantidad</th><th></th></tr></thead><tbody>${V.lines.map((l,i)=>`<tr><td class="w"><select data-dr="vl-sku" data-i="${i}" aria-label="Insumo del renglón ${i+1}" style="width:100%">${opt(l.sku)}</select></td><td class="r">${uq(l.sku,S.usable(a,l.sku,HOY))}</td><td class="r"><input class="qin" type="number" min="1" step="1" inputmode="numeric" value="${esc(l.q)}" data-dr="vl-q" data-i="${i}" aria-label="Cantidad del renglón ${i+1}"></td><td><button type="button" class="bx b2" data-act="vl-del" data-i="${i}" aria-label="Quitar renglón">${I('x')}</button></td></tr>`).join('')}</tbody></table></div>
+  <div class="df"><button type="button" data-act="vl-add">${I('plus')}Agregar renglón</button><button type="button" class="b1" data-act="vl-send">${I('out')}Registrar entrega</button></div></section>
+  <section class="card"><div class="ch"><h2>Entregas recientes</h2></div><div class="scroll"><table><thead><tr><th>Vale</th><th>Fecha</th><th>Área</th><th class="r">Renglones</th><th class="r">Importe</th><th>Entregó</th></tr></thead><tbody>${recent.map(o=>`<tr><td><b>${esc(o.folio)}</b>${o.u?' <span class="pill p-sea">capturado</span>':''}</td><td>${when(o.d,o.h)}</td><td>${esc(AR[o.area].n)}</td><td class="r">${o.n}</td><td class="r">${m0(o.v)}</td><td>${esc(o.usr)}</td></tr>`).join('')}</tbody></table></div></section>`};
+}
+
+// ===== Conteo y bajas (unidad o central) =====
+function pConteo(a){
+ if(!DR.cnt[a])DR.cnt[a]={};const D=DR.cnt[a];
+ const bad=C.lots.filter(l=>l.alm===a&&l.dias<=30),hist=S.conts.filter(c=>c.alm===a).slice(-6).reverse();
+ UPD=()=>{$('#cn-body').innerHTML=cntRows(a)};
+ return {t:'Conteo físico y bajas',s:'Captura lo que hay en el anaquel. Solo se ajustan los insumos cuyo conteo no coincide con el sistema; los lotes vencidos se dan de baja aparte.',
+  h:`<section class="card"><div class="ch"><div><h2>Lotes vencidos o por vencer</h2><p>Vencidos y con 30 días o menos</p></div></div>${bad.length?`<div class="scroll"><table><thead><tr><th>Insumo</th><th>Lote</th><th>Caduca</th><th class="r">Cantidad</th><th class="r">Valor</th><th></th></tr></thead><tbody>${bad.map(l=>`<tr><td class="w">${itBtn(l.sku)}</td><td>${esc(l.lote)}</td><td>${fdy(l.cad)} ${l.dias<0?pill('ven'):`<small class="mute">en ${l.dias} días</small>`}</td><td class="r">${uq(l.sku,l.q)}</td><td class="r">${m0(l.val)}</td><td>${l.dias<0?`<button type="button" class="bx" data-act="baja" data-a="${a}" data-s="${l.sku}" data-l="${esc(l.lote)}">Dar de baja</button>`:'<small class="mute">Usar primero</small>'}</td></tr>`).join('')}</tbody></table></div>`:empty('check','Sin lotes vencidos ni por vencer en 30 días.')}</section>
+  <section class="doc"><div class="dh"><div><b>Hoja de conteo · ${esc(AL[a].n)}</b><br><small class="mute" id="cn-sum"></small></div><div class="filters"><label for="cn-cat">Categoría<select id="cn-cat" data-f="cn.cat"><option value="">Todas</option>${Object.entries(CATS).map(([k,c])=>`<option value="${k}"${F.cn.cat===k?' selected':''}>${esc(c.n)}</option>`).join('')}</select></label><button type="button" class="b2" data-act="cnt-fill">Llenar con sistema</button><button type="button" class="b2" data-act="cnt-clear">Limpiar</button></div></div>
+  <div class="scroll"><table><thead><tr><th>Clave</th><th>Insumo</th><th class="r">Sistema</th><th class="r">Contado</th><th class="r">Diferencia</th></tr></thead><tbody id="cn-body">${cntRows(a)}</tbody></table></div>
+  <div class="df"><small class="mute">Deja vacío lo que no contaste</small><button type="button" class="b1" data-act="cnt-apply">${I('check')}Aplicar conteo</button></div></section>
+  <section class="card"><div class="ch"><h2>Conteos anteriores</h2></div><div class="scroll"><table><thead><tr><th>Folio</th><th>Fecha</th><th class="r">Insumos contados</th><th class="r">Con diferencia</th><th class="r">Valor ajustado</th><th>Contó</th></tr></thead><tbody>${hist.map(c=>`<tr><td><b>${esc(c.folio)}</b></td><td>${when(c.d,c.h)}</td><td class="r">${c.n}</td><td class="r">${c.dif}</td><td class="r">${m0(c.val)}</td><td>${esc(c.usr)}</td></tr>`).join('')}</tbody></table></div></section>`,
+  after:cntSum};
+}
+function cntRows(a){const D=DR.cnt[a];return ITEMS.filter(it=>!F.cn.cat||it.cat===F.cn.cat).filter(it=>S.tot(a,it.sku)>0||C.st[a+'|'+it.sku].c>0).map(it=>{const t=S.tot(a,it.sku),v=D[it.sku];return `<tr><td>${esc(it.sku)}</td><td class="w">${itBtn(it.sku)} <small class="mute">${esc(it.u)}</small></td><td class="r">${n0(t)}</td><td class="r"><input class="qin" type="number" min="0" step="1" inputmode="numeric" value="${v??''}" data-dr="cnt" data-s="${it.sku}" aria-label="Contado de ${esc(it.n)}"></td><td class="r" id="cd-${it.sku}">${cdTxt(t,v)}</td></tr>`}).join('')}
+const cdTxt=(t,v)=>v===undefined||v===''?'<span class="mute">—</span>':+v===t?'<span class="mute">0</span>':`<span class="pill ${+v<t?'p-mg':'p-sea'}">${+v>t?'+':'−'}${n0(Math.abs(+v-t))}</span>`;
+function cntSum(){const a=ALMK(),D=DR.cnt[a]||{},ks=Object.keys(D).filter(k=>D[k]!=='');let n=0,v=0;for(const k of ks){const t=S.tot(a,k);if(+D[k]!==t){n++;v+=Math.abs(+D[k]-t)*IT[k].c}}const el=$('#cn-sum');if(el)el.textContent=`${ks.length} capturados · ${n} con diferencia · ${m0(v)}`}
+
+// ===== Central: surtir requisiciones =====
+function pSurtir(){
+ const rp=S.reqs.filter(r=>r.st==='P'),hist=S.reqs.filter(r=>r.st!=='P').slice(-12).reverse();
+ return {t:'Surtir requisiciones',s:'Las unidades piden y el central surte con lo que tiene. Lo que no alcanza queda como surtido parcial y la unidad lo vuelve a pedir.',
+  h:(rp.map(r=>{const D=DR.surt[r.folio]||(DR.surt[r.folio]={});return `<section class="doc"><div class="dh"><div><b>${esc(r.folio)} · ${esc(AL[r.alm].n)}</b> ${pill('P')}<br><small class="mute">Pidió ${esc(r.usr)} · ${esc(when(r.d,r.h))}${r.nota?' · '+esc(r.nota):''}</small></div></div>
+   <div class="scroll"><table><thead><tr><th>Insumo</th><th class="r">Pidió</th><th class="r">Existencia del central</th><th class="r">Surtir</th><th></th></tr></thead><tbody>${r.lines.map(l=>{const us=S.usable('CEN',l.sku,HOY),v=D[l.sku]??Math.min(l.q,us);return `<tr><td class="w">${itBtn(l.sku)}</td><td class="r">${uq(l.sku,l.q)}</td><td class="r">${n0(us)}</td><td class="r"><input class="qin" type="number" min="0" max="${us}" step="1" inputmode="numeric" value="${v}" data-dr="surt" data-r="${r.folio}" data-s="${l.sku}" aria-label="Surtir ${esc(IT[l.sku].n)}"></td><td>${us<l.q?'<span class="pill p-mgo">No alcanza</span>':''}</td></tr>`}).join('')}</tbody></table></div>
+   <div class="df"><small class="mute">Sale del central primero el lote que caduca antes · llega a la unidad al día siguiente</small><button type="button" class="b1" data-act="surt" data-r="${r.folio}">${I('truck')}Surtir y enviar</button></div></section>`}).join('')||`<section class="card">${empty('check','No hay requisiciones pendientes.')}</section>`)+
+  `<section class="card"><div class="ch"><h2>Requisiciones surtidas</h2></div><div class="scroll"><table><thead><tr><th>Folio</th><th>Unidad</th><th>Pedida</th><th>Surtida</th><th class="r">Insumos</th><th class="r">Surtido</th><th>Envío</th><th>Estado</th></tr></thead><tbody>${hist.map(r=>{const sol=r.lines.reduce((t,l)=>t+l.q,0),sur=r.lines.reduce((t,l)=>t+Math.min(l.s,l.q),0),e=S.envs.find(x=>x.folio===r.env);return `<tr><td><b>${esc(r.folio)}</b></td><td>${esc(AL[r.alm].c)}</td><td>${when(r.d,r.h)}</td><td>${r.sd!=null?when(r.sd,r.sh):'—'}</td><td class="r">${r.lines.length}</td><td class="r">${pct(sol?sur/sol:0)}</td><td>${e?esc(e.folio):'—'}</td><td>${e?pill(e.st):pill(r.st)}</td></tr>`}).join('')}</tbody></table></div></section>`};
+}
+
+// ===== Central: compras =====
+function pCompras(){
+ if(!DR.sel||!C.sug.every(r=>r.sku in DR.sel))DR.sel=Object.fromEntries(C.sug.map(r=>[r.sku,true]));
+ const sel=C.sug.filter(r=>DR.sel[r.sku]),np=new Set(sel.map(r=>r.p)).size;
+ const cal={};for(const r of C.prox)(cal[r.en]=cal[r.en]||[]).push(r);
+ const ocs=[...S.ocs].sort((a,b)=>(a.st===b.st?b.d-a.d:a.st==='T'?-1:1)).slice(0,14);
+ return {t:'Compras',s:'El central compra para toda la red: compara lo que hay en el central, en las unidades y en camino contra el punto de reorden de cada insumo.',
+  h:`<section class="card"><div class="ch"><div><h2>Compras sugeridas hoy</h2><p>Punto de reorden = consumo de la red × (entrega del proveedor + 7 días de revisión + 10 de seguridad)</p></div><button type="button" class="b1" data-act="oc-gen" ${sel.length?'':'disabled'}>${I('cart')}${sel.length?`Generar ${np} ${pl(np,'orden','órdenes')} · ${m0(sel.reduce((t,r)=>t+r.imp,0))}`:'Generar órdenes'}</button></div>
+  ${C.sug.length?`<div class="scroll"><table><thead><tr><th></th><th>Insumo</th><th>Proveedor</th><th class="r">Consumo red por día</th><th class="r">Existencia red</th><th class="r">En camino</th><th class="r">Reorden</th><th class="r">Sugerido</th><th class="r">Importe</th><th class="r">Alcanza</th></tr></thead><tbody>${C.sug.map(r=>`<tr><td><input type="checkbox" data-sel="${r.sku}" aria-label="Incluir ${esc(IT[r.sku].n)}" ${DR.sel[r.sku]?'checked':''}></td><td class="w">${itBtn(r.sku)}</td><td class="w">${esc(PV[r.p].n)}<br><small class="mute">entrega en ${r.lt} días</small></td><td class="r">${n1(r.c)}</td><td class="r">${n0(r.pos)}</td><td class="r">${n0(r.tr)}</td><td class="r">${n0(r.PR)}</td><td class="r"><b>${uq(r.sku,r.q)}</b></td><td class="r">${m0(r.imp)}</td><td class="r">${n1(r.dias)} días</td></tr>`).join('')}</tbody></table></div>`:empty('check','No hay compras pendientes hoy.')}</section>
+  <section class="card"><div class="ch"><div><h2>Cuándo comprar · próximos 14 días</h2><p>Día en que cada insumo tocará su punto de reorden si el consumo sigue igual</p></div></div>
+  <div style="display:grid;gap:2px">${Object.keys(cal).map(Number).sort((a,b)=>a-b).map(e=>`<div style="display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--line)"><b>${e===0?'Hoy':e===1?'Mañana':esc(fdw(HOY+e))}</b><div class="tags">${cal[e].map(r=>`<span class="pill p-ok" style="font-weight:600">${esc(IT[r.sku].n)} · ${esc(PV[r.p].n)}</span>`).join('')}</div></div>`).join('')||empty('check','Ninguna compra en 14 días.')}</div></section>
+  <section class="card"><div class="ch"><h2>Órdenes de compra</h2></div><div class="scroll"><table><thead><tr><th>Folio</th><th>Proveedor</th><th>Fecha</th><th>Partidas</th><th class="r">Importe</th><th>Llegada</th><th></th></tr></thead><tbody>${ocs.map(o=>{const imp=o.lines.reduce((t,l)=>t+l.q*l.c,0),late=o.st==='R'?o.rd-o.eta:HOY-o.eta;return `<tr><td><b>${esc(o.folio)}</b>${o.u?' <span class="pill p-sea">capturada</span>':''}</td><td>${esc(PV[o.prov].n)}</td><td>${fd(o.d)}</td><td class="w" style="min-width:16em">${o.lines.slice(0,2).map(l=>esc(IT[l.sku].n)+' ('+n0(l.q)+')').join(', ')}${o.lines.length>2?` y ${o.lines.length-2} más`:''}</td><td class="r">${m0(imp)}</td><td>${o.st==='R'?`Recibida ${fd(o.rd)}${late>0?` <span class="pill p-mgo">${late} ${pl(late,'día','días')} tarde</span>`:''}`:`Estimada ${fd(o.eta)}${late>0?' <span class="pill p-mgo">atrasada</span>':o.eta===HOY?' <b>(hoy)</b>':''}`}</td><td>${o.st==='T'?`<button type="button" class="bx" data-act="rec" data-o="${esc(o.folio)}">${I('in')}Recibir</button>`:''}</td></tr>`}).join('')}</tbody></table></div></section>`};
+}
+
+// ===== Existencias =====
+function pExist(a){
+ const t=TY(F.role);
+ UPD=()=>{$('#ex-body').innerHTML=exBody(a)};
+ return {t:'Existencias',s:a==='CEN'?'El central surte a toda la red: su consumo, reorden y máximo son los de la red.':a?`Existencia de ${esc(AL[a].n)}. Punto de reorden: 4 días de consumo; máximo: 12 días.`:'Central y unidades. Número grande: existencia · número chico: días que alcanza. Toca un insumo para ver su kardex.',
+  h:`<div class="filters"><label for="ex-q">Buscar insumo<input type="search" id="ex-q" data-f="ex.q" value="${esc(F.ex.q)}" placeholder="Clave o nombre"></label><label for="ex-cat">Categoría<select id="ex-cat" data-f="ex.cat"><option value="">Todas</option>${Object.entries(CATS).map(([k,c])=>`<option value="${k}"${F.ex.cat===k?' selected':''}>${esc(c.n)}</option>`).join('')}</select></label><label for="ex-e">Estado<select id="ex-e" data-f="ex.e">${[['','Todos'],['aten','Requieren atención'],['ago','Agotado'],['ped','Por pedir'],['cam','En camino'],['com','Comprar'],['exc','Exceso']].map(([k,l])=>`<option value="${k}"${F.ex.e===k?' selected':''}>${l}</option>`).join('')}</select></label></div>
+  <section class="card" style="padding:8px"><div class="scroll" id="ex-body">${exBody(a)}</div></section>`};
+}
+function exBody(a){
+ const q=F.ex.q.trim().toLowerCase(),match=r=>!F.ex.e||(F.ex.e==='aten'?['ago','ped','cam','com'].includes(r.e):r.e===F.ex.e);
+ let items=ITEMS.filter(it=>(!F.ex.cat||it.cat===F.ex.cat)&&(!q||(it.sku+' '+it.n).toLowerCase().includes(q)));
+ if(!a){items=items.filter(it=>ALM.some(s=>match(C.st[s.k+'|'+it.sku])));
+  const cell=r=>{const bg=r.e==='ago'?'color-mix(in srgb,var(--mg) 18%,transparent)':r.e==='exc'?'color-mix(in srgb,var(--sea) 70%,transparent)':'';const col=['ped','com','ago'].includes(r.e)?'var(--mg)':r.e==='cam'?'var(--br)':'';const dot=['ped','com'].includes(r.e)?'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mg);margin-right:6px;vertical-align:2px"></span>':r.e==='cam'?'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--br);margin-right:6px;vertical-align:2px"></span>':'';return `<td class="r" style="line-height:1.15;${bg?'background:'+bg:''}" title="${PL[r.e][0]}">${dot}<b style="font-size:16px;${col?'color:'+col:''}">${n0(r.st)}</b><br><small class="mute">${r.e==='na'?'sin uso':isFinite(r.cov)?n1(r.cov)+' d':'—'}</small></td>`};
+  return `<table><thead><tr><th>Insumo</th>${ALM.map(s=>`<th class="r">${esc(s.c)}</th>`).join('')}<th class="r">Red</th><th class="r">Consumo red por día</th></tr></thead><tbody>${items.map(it=>`<tr><td class="w">${itBtn(it.sku)}<br><small class="mute">${esc(it.sku)} · ${esc(it.u)}</small></td>${ALM.map(s=>cell(C.st[s.k+'|'+it.sku])).join('')}<td class="r"><b>${n0(ALM.reduce((t,s)=>t+C.st[s.k+'|'+it.sku].st,0))}</b></td><td class="r">${n1(C[it.sku].c)}</td></tr>`).join('')}</tbody></table><p class="mute" style="font-size:14px;padding:10px">${items.length} insumos · <span class="pill p-mg">Agotado</span> <span style="color:var(--mg);font-weight:700">● Por pedir o comprar</span> <span style="color:var(--br);font-weight:700">● En camino</span> <span class="pill p-sea">Exceso</span></p>`}
+ const rows=items.map(it=>C.st[a+'|'+it.sku]).filter(r=>match(r)&&r.e!=='na');
+ return `<table><thead><tr><th>Insumo</th><th class="r">Existencia</th><th class="r">Consumo por día${a==='CEN'?' (red)':''}</th><th class="r">Alcanza</th><th class="r">Reorden</th><th class="r">Máximo</th><th class="r">${a==='CEN'?'Compra en camino':'Pedido o en camino'}</th><th class="r">Valor</th><th>Estado</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="w">${itBtn(r.sku)}</td><td class="r">${uq(r.sku,r.st)}</td><td class="r">${n1(r.c)}</td><td class="r">${isFinite(r.cov)?n1(r.cov)+' días':'—'}</td><td class="r">${n0(r.PR)}</td><td class="r">${n0(r.MX)}</td><td class="r">${n0(r.pend)}</td><td class="r">${m0(r.val)}</td><td>${pill(r.e)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ===== Consumo =====
+function pConsumo(){
+ UPD=()=>{$('#co-body').innerHTML=coBody()};
+ return {t:'¿Dónde se usó?',s:'Entregas de cada unidad a sus áreas. Sin insumo elegido se suma en pesos; con un insumo, en sus unidades.',
+  h:`<div class="filters"><label for="co-p">Periodo<select id="co-p" data-f="co.p">${[['7','Últimos 7 días'],['30','Últimos 30 días'],['90','Las 13 semanas']].map(([k,l])=>`<option value="${k}"${F.co.p===k?' selected':''}>${l}</option>`).join('')}</select></label><label for="co-i">Insumo<select id="co-i" data-f="co.i"><option value="">Todos (en pesos)</option>${Object.entries(CATS).map(([k,c])=>`<optgroup label="${esc(c.n)}">${ITEMS.filter(i=>i.cat===k).map(i=>`<option value="${i.sku}"${F.co.i===i.sku?' selected':''}>${esc(i.n)}</option>`).join('')}</optgroup>`).join('')}</select></label><label for="co-a">Área para el detalle<select id="co-a" data-f="co.a">${AREAS.map(a=>`<option value="${a.k}"${F.co.a===a.k?' selected':''}>${esc(a.n)}</option>`).join('')}</select></label></div><div id="co-body" style="display:grid;gap:18px">${coBody()}</div>`};
+}
+function coBody(){
+ const p=+F.co.p,sku=F.co.i,a0=HOY-Math.min(p,DAYS)+1;
+ const sal=S.movs.filter(m=>m.t==='SAL'&&m.d>=a0&&(!sku||m.sku===sku)),v=m=>sku?m.q:m.q*m.c,fmt=x=>sku?n0(x):m0(x);
+ const M={};for(const m of sal){M[m.alm]=M[m.alm]||{};M[m.alm][m.area]=(M[m.alm][m.area]||0)+v(m)}
+ const mx=Math.max(1,...UNI.flatMap(u=>AREAS.map(a=>M[u.k]?.[a.k]||0)));
+ const cell=x=>`<td class="r" style="background:color-mix(in srgb,var(--teal) ${x?Math.round(8+48*x/mx):0}%,transparent)">${x?fmt(x):'<span class="mute">—</span>'}</td>`;
+ const colT=AREAS.map(a=>UNI.reduce((t,u)=>t+(M[u.k]?.[a.k]||0),0));
+ const by={};for(const m of S.movs)if(m.t==='SAL'&&m.d>=a0&&m.area===F.co.a)by[m.sku]=(by[m.sku]||0)+m.q*m.c;
+ const fb={};for(const f of S.falt)if(f.d>=a0&&(!sku||f.sku===sku))fb[f.sku]=(fb[f.sku]||0)+f.q;
+ const fr=Object.entries(fb).sort((a,b)=>b[1]*IT[b[0]].c-a[1]*IT[a[0]].c).slice(0,8);
+ return `<section class="card" style="padding:8px"><div class="scroll"><table><thead><tr><th>${sku?esc(IT[sku].u)+'s':'Pesos'}</th>${AREAS.map(a=>`<th class="r">${esc(a.n)}</th>`).join('')}<th class="r">Total</th></tr></thead><tbody>${UNI.map(u=>{const r=AREAS.map(a=>M[u.k]?.[a.k]||0);return `<tr><td><b>${esc(u.n)}</b></td>${r.map(cell).join('')}<td class="r"><b>${fmt(r.reduce((x,y)=>x+y,0))}</b></td></tr>`}).join('')}<tr><td><b>Red</b></td>${colT.map(x=>`<td class="r"><b>${fmt(x)}</b></td>`).join('')}<td class="r"><b>${fmt(colT.reduce((x,y)=>x+y,0))}</b></td></tr></tbody></table></div></section>
+ <div class="grid2"><section class="card"><div class="ch"><h2>Qué consume ${esc(AR[F.co.a].n.toLowerCase())}</h2></div>${bars(Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,v])=>({l:itBtn(k),v})),m0)}</section>
+ <section class="card"><div class="ch"><div><h2>Lo que no se pudo entregar</h2><p>Pedidos de las áreas sin existencia en la unidad</p></div></div>${fr.length?bars(fr.map(([k,q])=>({l:`${itBtn(k)}<br><small class="mute">${uq(k,q)}</small>`,v:q*IT[k].c})),m0):empty('check','Todo se entregó en este periodo.')}</section></div>`;
+}
+
+// ===== Movimientos =====
+const TIP={INI:'Inventario inicial',ENT:'Recepción de compra',ENV:'Envío a unidad',RCU:'Recepción de envío',SAL:'Entrega a área',AJE:'Ajuste +',AJS:'Ajuste −',DIF:'Diferencia'};
+function pMov(a){
+ UPD=()=>{$('#mv-body').innerHTML=mvBody(a)};
+ return {t:'Movimientos',s:a?`Kardex de ${esc(AL[a].n)}: cada renglón es un movimiento de un lote.`:'Todos los movimientos de la red, un renglón por lote.',
+  h:`<div class="filters"><label for="mv-q">Buscar<input type="search" id="mv-q" data-f="mv.q" value="${esc(F.mv.q)}" placeholder="Insumo, folio o lote"></label><label for="mv-t">Tipo<select id="mv-t" data-f="mv.t"><option value="">Todos</option>${Object.entries(TIP).map(([k,l])=>`<option value="${k}"${F.mv.t===k?' selected':''}>${l}</option>`).join('')}</select></label><label for="mv-a">Área<select id="mv-a" data-f="mv.a"><option value="">Todas</option>${AREAS.map(x=>`<option value="${x.k}"${F.mv.a===x.k?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label><label for="mv-d1">Desde<input type="date" id="mv-d1" data-f="mv.d1" value="${F.mv.d1}" min="2026-09-14" max="2026-12-12"></label><label for="mv-d2">Hasta<input type="date" id="mv-d2" data-f="mv.d2" value="${F.mv.d2}" min="2026-09-14" max="2026-12-12"></label><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="mv-u" data-f="mv.u"${F.mv.u?' checked':''}> Solo capturados aquí</label></div>
+  <section class="card" style="padding:8px" id="mv-body">${mvBody(a)}</section>`};
+}
+function mvBody(a){
+ const q=F.mv.q.trim().toLowerCase(),d1=F.mv.d1?dayOf(F.mv.d1):0,d2=F.mv.d2?dayOf(F.mv.d2):HOY;
+ const rows=S.movs.filter(m=>(!a||m.alm===a||m.dst===a)&&(!F.mv.t||m.t===F.mv.t)&&(!F.mv.a||m.area===F.mv.a)&&m.d>=d1&&m.d<=d2&&(!F.mv.u||m.u)&&(!q||(m.sku+' '+IT[m.sku].n+' '+m.folio+' '+(m.lote||'')).toLowerCase().includes(q))).sort((x,y)=>y.d-x.d||y.h-x.h||y.id-x.id);
+ const PG=50,pages=Math.max(1,Math.ceil(rows.length/PG));F.pg=Math.min(F.pg,pages-1);const pg=rows.slice(F.pg*PG,F.pg*PG+PG);
+ const dest=m=>m.t==='ENV'?'→ '+esc(AL[m.dst].c):m.area?esc(AR[m.area].n):m.t==='RCU'||m.t==='DIF'?'desde Central':m.prov?esc(PV[m.prov].n):esc(m.con);
+ return `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 6px 12px"><span class="mute">${n0(rows.length)} renglones · ${m0(rows.reduce((t,m)=>t+m.q*m.c,0))} a costo</span><span class="filters"><button type="button" class="bx" data-act="pg" data-v="-1" ${F.pg?'':'disabled'}>Anteriores</button><span class="mute">Página ${F.pg+1} de ${pages}</span><button type="button" class="bx" data-act="pg" data-v="1" ${F.pg<pages-1?'':'disabled'}>Siguientes</button></span></div>
+ <div class="scroll"><table><thead><tr><th>Fecha</th><th>Folio</th><th>Tipo</th><th>Insumo</th><th class="r">Cantidad</th><th>Almacén</th><th>Destino, área u origen</th><th>Lote</th><th class="r">Importe</th><th>Registró</th></tr></thead><tbody>${pg.map(m=>`<tr${m.u?' style="background:color-mix(in srgb,var(--sea) 40%,transparent)"':''}><td>${fd(m.d)} <small class="mute">${hh(m.h)}</small></td><td>${esc(m.folio)}</td><td>${TIP[m.t]}</td><td class="w">${itBtn(m.sku)}</td><td class="r">${uq(m.sku,m.q)}</td><td>${esc(AL[m.alm].c)}</td><td class="w" style="min-width:9em">${dest(m)}</td><td>${esc(m.lote)}</td><td class="r">${m2(m.q*m.c)}</td><td>${esc(m.usr)}</td></tr>`).join('')||`<tr><td colspan="10">${empty('list','Sin movimientos con esos filtros.')}</td></tr>`}</tbody></table></div>`;
+}
+
+// ===== Caducidades =====
+function pCad(a){
+ UPD=()=>{$('#ca-body').innerHTML=caBody(a)};
+ return {t:'Caducidades',s:'Las entregas y los envíos toman primero el lote que caduca antes. Un lote vencido ya no se entrega: hay que darlo de baja.',
+  h:`<div class="filters"><label for="ca-f">Mostrar<select id="ca-f" data-f="ca.f">${[['0','Vencidos'],['30','Caducan en 30 días o menos'],['90','Caducan en 90 días o menos'],['180','Caducan en 180 días o menos'],['9999','Todos los lotes']].map(([k,l])=>`<option value="${k}"${F.ca.f===k?' selected':''}>${l}</option>`).join('')}</select></label></div><section class="card" style="padding:8px" id="ca-body">${caBody(a)}</section>`};
+}
+function caBody(a){
+ const f=+F.ca.f,rows=C.lots.filter(l=>(!a||l.alm===a)&&(f===0?l.dias<0:l.dias<=f));
+ return `<p class="mute" style="padding:6px 6px 12px">${rows.length} ${pl(rows.length,'lote','lotes')} · ${m0(rows.reduce((t,l)=>t+l.val,0))}</p>${rows.length?`<div class="scroll"><table><thead><tr><th>Almacén</th><th>Insumo</th><th>Lote</th><th>Caduca</th><th class="r">Días</th><th class="r">Cantidad</th><th class="r">Valor</th><th></th></tr></thead><tbody>${rows.map(l=>`<tr><td>${esc(AL[l.alm].c)}</td><td class="w">${itBtn(l.sku)}</td><td>${esc(l.lote)}</td><td>${fdy(l.cad)}</td><td class="r">${l.dias<0?pill('ven'):l.dias<=30?`<b style="color:var(--mg)">${l.dias}</b>`:l.dias}</td><td class="r">${uq(l.sku,l.q)}</td><td class="r">${m0(l.val)}</td><td>${l.dias<0?`<button type="button" class="bx" data-act="baja" data-a="${l.alm}" data-s="${l.sku}" data-l="${esc(l.lote)}">Dar de baja</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:empty('check','Sin lotes en este rango.')}`;
+}
+
+// ===== Catálogo =====
+function pCat(){
+ const DN=['dom','lun','mar','mié','jue','vie','sáb'];
+ return {t:'Catálogo',s:'Datos maestros de la demo. En la exportación cada catálogo trae una columna vacía clave_alpha para relacionarlo con las claves de ALPHA ERP.',
+  h:`<section class="card"><div class="ch"><h2>Almacenes</h2></div><div class="scroll"><table><thead><tr><th>Clave</th><th>Almacén</th><th>Función</th><th>Responsable</th><th>Pide al central</th><th>Áreas</th></tr></thead><tbody>${ALM.map(s=>`<tr><td>${s.k}</td><td><b>${esc(s.n)}</b></td><td>${s.t==='c'?'Compra a proveedores y surte a las unidades':'Pide, recibe y entrega a sus áreas'}</td><td>${esc(s.r)}</td><td>${s.rq?s.rq.map(d=>DN[d]).join(', '):'—'}</td><td class="w">${s.a.map(k=>esc(AR[k].n)).join(', ')||'—'}</td></tr>`).join('')}</tbody></table></div></section>
+  <section class="card"><div class="ch"><h2>Insumos</h2></div><div class="scroll"><table><thead><tr><th>Clave</th><th>Insumo</th><th>Categoría</th><th>Unidad</th><th class="r">Empaque de compra</th><th class="r">Costo</th><th>Proveedor</th><th class="r">Vida útil</th></tr></thead><tbody>${ITEMS.map(it=>`<tr><td>${esc(it.sku)}</td><td class="w">${itBtn(it.sku)}</td><td>${esc(CATS[it.cat].n)}</td><td>${esc(it.u)}</td><td class="r">${n0(it.e)}</td><td class="r">${m2(it.c)}</td><td>${esc(PV[it.p].n)}</td><td class="r">${it.v} meses</td></tr>`).join('')}</tbody></table></div></section>
+  <div class="grid2"><section class="card"><div class="ch"><h2>Proveedores</h2></div><div class="scroll"><table><thead><tr><th>Clave</th><th>Proveedor</th><th class="r">Entrega</th><th class="r">A tiempo</th></tr></thead><tbody>${PROV.map(p=>{const r=S.ocs.filter(o=>o.prov===p.k&&o.st==='R'),ok=r.filter(o=>o.rd<=o.eta).length;return `<tr><td>${p.k}</td><td>${esc(p.n)}</td><td class="r">${p.lt} días</td><td class="r">${r.length?pct(ok/r.length):'—'} <small class="mute">de ${r.length}</small></td></tr>`}).join('')}</tbody></table></div></section>
+  <section class="card"><div class="ch"><h2>Áreas que consumen</h2></div><div class="scroll"><table><thead><tr><th>Clave</th><th>Área</th><th>Manda vale</th></tr></thead><tbody>${AREAS.map(a=>`<tr><td>${a.k}</td><td>${esc(a.n)}</td><td>${a.v.map(d=>DN[d]).join(', ')}</td></tr>`).join('')}</tbody></table></div></section></div>`};
+}
+
+// ===== Exportar =====
+const SHEETS=[['Movimientos','un renglón por movimiento y lote'],['Requisiciones','lo que pidió cada unidad y cuánto se surtió'],['Envios','del central a las unidades, con recepción y diferencias'],['Existencias','por almacén, insumo y lote'],['Resumen_existencias','estado, reorden y máximo'],['Compras_sugeridas','lo que el central debe comprar hoy'],['Pedidos_sugeridos','lo que cada unidad debe pedir'],['Ordenes_compra','partidas, estado y llegada'],['Conteos','conteos físicos y sus ajustes'],['Catalogo','insumos con clave_alpha'],['Almacenes','central y unidades con clave_alpha'],['Areas','áreas de consumo'],['Proveedores','con tiempo de entrega'],['Diccionario','qué significa cada campo']];
+function pExport(){
+ return {t:'Exportar a ALPHA ERP',s:'La app guarda todo; un archivo Excel lleva los datos a una automatización que los carga en ALPHA ERP. Castelec no publica un formato de importación de inventario, así que el Excel usa un formato neutro con diccionario de campos.',
+  h:`${flow([{k:'Registrar',ic:'count',v:n0(S.movs.length),l:'movimientos en la app',d:'Central y 4 unidades'},{k:'Exportar',ic:'down',v:SHEETS.length,l:'hojas de Excel',d:'Manual o programado'},{k:'Traducir',ic:'book',v:'clave_alpha',l:'mapeo de claves',d:'La automatización valida'},{k:'Cargar',ic:'export',v:'ALPHA',l:'importador o TXT',d:'Por confirmar con Castelec'},{k:'Conciliar',ic:'check',v:'TXT',l:'conteo físico',d:'Una línea por insumo'}])}
+  <div class="grid2"><section class="card"><div class="ch"><h2>Excel completo (.xlsx)</h2></div>
+   <div class="filters"><label for="xp-d1">Movimientos desde<input type="date" id="xp-d1" data-f="xp.d1" value="${F.xp.d1}" min="2026-09-14" max="2026-12-12"></label><label for="xp-d2">hasta<input type="date" id="xp-d2" data-f="xp.d2" value="${F.xp.d2}" min="2026-09-14" max="2026-12-12"></label><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="xp-u" data-f="xp.u"${F.xp.u?' checked':''}> Solo capturados aquí</label></div>
+   <ul style="columns:2 240px;padding-left:18px;margin:14px 0">${SHEETS.map(([a,b])=>`<li><b>${a}</b> <span class="mute">· ${b}</span></li>`).join('')}</ul>
+   <div class="filters"><button type="button" class="b1" data-act="xlsx">${I('down')}Descargar Excel</button><span class="mute" id="xp-st" style="font-size:14px"></span></div></section>
+  <section class="card"><div class="ch"><div><h2>TXT de conteo físico</h2><p>ALPHA documenta la lectura de inventario físico por TXT. Formato provisional: clave y cantidad separadas por tabulador.</p></div></div>
+   <div class="filters"><label for="tx-s">Almacén<select id="tx-s" data-f="tx">${ALM.map(s=>`<option value="${s.k}"${F.tx===s.k?' selected':''}>${esc(s.n)}</option>`).join('')}</select></label><button type="button" class="b1" data-act="txt">${I('down')}Descargar TXT</button><button type="button" data-act="txt-copy">Copiar</button></div>
+   <pre id="tx-pre" style="background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;max-height:220px;overflow:auto;margin:14px 0 0"></pre></section></div>
+  <section class="card"><div class="ch"><h2>Por confirmar con Castelec antes de conectar</h2></div><ul style="margin:0;padding-left:20px;display:grid;gap:8px">
+   <li>¿ALPHA ERP acepta importar movimientos de inventario (entradas, envíos, entregas, ajustes) desde Excel, CSV o TXT? ¿Con qué formato?</li>
+   <li>¿Los envíos del central a las unidades se registran en ALPHA como transferencias entre almacenes? ¿Maneja mercancía en tránsito?</li>
+   <li>¿Las claves de insumos, almacenes, áreas y proveedores serán las mismas de ALPHA, o se mapean con clave_alpha?</li>
+   <li>¿El cliente tiene ALPHA en su servidor, en línea o en la nube? Define si la automatización deja el archivo en una carpeta, lo manda por correo o escribe directo.</li></ul></section>`,
+  after(){UPD=()=>{$('#tx-pre').textContent=txt(F.tx).split('\r\n').slice(0,12).join('\n')+'\n…'};UPD();loadX().catch(()=>{})}};
+}
+function txt(a){return ITEMS.map(it=>[it.sku,S.tot(a,it.sku)]).filter(r=>r[1]>0).map(r=>r[0]+'\t'+r[1]).join('\r\n')+'\r\n'}
+let XP=null;
+function loadX(){if(window.XLSX)return Promise.resolve(window.XLSX);if(XP)return XP;
+ const get=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=()=>res(window.XLSX);s.onerror=()=>{s.remove();rej()};document.head.appendChild(s)});
+ XP=get('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js').catch(()=>get('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')).catch(e=>{XP=null;throw e});return XP}
+const DL0=i=>{const [y,m,d]=iso(i).split('-').map(Number);return new Date(y,m-1,d)};
+const HT=h=>hh(h);
+function workbook(X){
+ const d1=dayOf(F.xp.d1||'2026-09-14'),d2=dayOf(F.xp.d2||'2026-12-12'),u=F.xp.u,wb=X.utils.book_new();
+ const add=(name,cols,rows)=>{const ws=X.utils.json_to_sheet(rows,{header:cols,cellDates:true,dateNF:'yyyy-mm-dd'});ws['!cols']=cols.map(c=>({wch:Math.max(11,Math.min(44,Math.max(c.length,...rows.slice(0,200).map(r=>String(r[c]instanceof Date?'2026-12-12':r[c]??'').length))+2))}));X.utils.book_append_sheet(wb,ws,name)};
+ const mv=S.movs.filter(m=>m.d>=d1&&m.d<=d2&&(!u||m.u));
+ add('Movimientos',['id','fecha','hora','folio','tipo_mov','concepto','clave_articulo','articulo','unidad','almacen','almacen_destino','area_consumo','cantidad','lote','caducidad','costo_unitario','importe','proveedor','orden_compra','documento_origen','usuario','nota','saldo_almacen','origen_dato'],
+  mv.map(m=>({id:m.id,fecha:DL0(m.d),hora:HT(m.h),folio:m.folio,tipo_mov:m.t,concepto:m.con,clave_articulo:m.sku,articulo:IT[m.sku].n,unidad:IT[m.sku].u,almacen:m.alm,almacen_destino:m.dst||'',area_consumo:m.area||'',cantidad:m.q,lote:m.lote||'',caducidad:m.cad!=null?DL0(m.cad):'',costo_unitario:m.c,importe:+(m.q*m.c).toFixed(2),proveedor:m.prov||'',orden_compra:m.oc||'',documento_origen:m.ref||'',usuario:m.usr||'',nota:m.nota||'',saldo_almacen:m.so,origen_dato:m.u?'capturado':'simulado'})));
+ add('Requisiciones',['folio','fecha','hora','unidad','solicito','clave_articulo','articulo','cantidad_pedida','cantidad_surtida','estado','envio','fecha_surtido'],S.reqs.flatMap(r=>r.lines.map(l=>({folio:r.folio,fecha:DL0(r.d),hora:HT(r.h),unidad:r.alm,solicito:r.usr,clave_articulo:l.sku,articulo:IT[l.sku].n,cantidad_pedida:l.q,cantidad_surtida:l.s,estado:PL[r.st][0],envio:r.env||'',fecha_surtido:r.sd!=null?DL0(r.sd):''}))));
+ add('Envios',['folio','requisicion','fecha_salida','hora_salida','almacen_origen','almacen_destino','clave_articulo','articulo','cantidad_enviada','cantidad_recibida','diferencia','estado','fecha_recepcion','recibio'],S.envs.flatMap(e=>e.lines.map(l=>({folio:e.folio,requisicion:e.req,fecha_salida:DL0(e.d),hora_salida:HT(e.h),almacen_origen:'CEN',almacen_destino:e.dst,clave_articulo:l.sku,articulo:IT[l.sku].n,cantidad_enviada:l.q,cantidad_recibida:e.st==='R'?l.r:'',diferencia:e.st==='R'?l.q-l.r:'',estado:e.st==='R'?'Recibido':'En tránsito',fecha_recepcion:e.st==='R'?DL0(e.rd):'',recibio:e.rusr||''}))));
+ add('Existencias',['fecha_corte','almacen','clave_articulo','articulo','unidad','lote','caducidad','dias_para_caducar','cantidad','costo_unitario','importe'],C.lots.map(l=>{const x=S.L(l.alm,l.sku).find(y=>y.lote===l.lote);return{fecha_corte:DL0(HOY),almacen:l.alm,clave_articulo:l.sku,articulo:IT[l.sku].n,unidad:IT[l.sku].u,lote:l.lote,caducidad:DL0(l.cad),dias_para_caducar:l.dias,cantidad:l.q,costo_unitario:x?x.c:IT[l.sku].c,importe:+l.val.toFixed(2)}}));
+ add('Resumen_existencias',['almacen','clave_articulo','articulo','existencia','existencia_utilizable','consumo_diario_28d','dias_de_cobertura','punto_reorden','maximo','pedido_o_en_camino','estado','valor'],Object.values(C.st).map(r=>({almacen:r.alm,clave_articulo:r.sku,articulo:IT[r.sku].n,existencia:r.st,existencia_utilizable:r.us,consumo_diario_28d:+r.c.toFixed(2),dias_de_cobertura:isFinite(r.cov)?+r.cov.toFixed(1):'',punto_reorden:r.PR,maximo:r.MX,pedido_o_en_camino:r.pend,estado:PL[r.e][0],valor:+r.val.toFixed(2)})));
+ add('Compras_sugeridas',['clave_articulo','articulo','proveedor','consumo_diario_red','existencia_red','en_transito','punto_reorden','maximo','empaque_compra','cantidad_sugerida','costo_estimado','dias_de_cobertura'],C.sug.map(r=>({clave_articulo:r.sku,articulo:IT[r.sku].n,proveedor:r.p,consumo_diario_red:+r.c.toFixed(2),existencia_red:r.pos,en_transito:r.tr,punto_reorden:r.PR,maximo:r.MX,empaque_compra:IT[r.sku].e,cantidad_sugerida:r.q,costo_estimado:+r.imp.toFixed(2),dias_de_cobertura:+r.dias.toFixed(1)})));
+ add('Pedidos_sugeridos',['unidad','clave_articulo','articulo','existencia','pedido_o_en_camino','consumo_diario','punto_reorden','maximo','cantidad_sugerida'],UNI.flatMap(x=>(C.pide[x.k]||[]).map(p=>({unidad:x.k,clave_articulo:p.sku,articulo:IT[p.sku].n,existencia:p.us,pedido_o_en_camino:p.pend,consumo_diario:+p.c.toFixed(2),punto_reorden:p.PR,maximo:p.MX,cantidad_sugerida:p.q}))));
+ add('Ordenes_compra',['folio','fecha','proveedor','clave_articulo','articulo','cantidad','costo_unitario','importe','fecha_estimada','estado','fecha_recepcion','dias_retraso'],S.ocs.flatMap(o=>o.lines.map(l=>({folio:o.folio,fecha:DL0(o.d),proveedor:o.prov,clave_articulo:l.sku,articulo:IT[l.sku].n,cantidad:l.q,costo_unitario:l.c,importe:+(l.q*l.c).toFixed(2),fecha_estimada:DL0(o.eta),estado:o.st==='R'?'Recibida':'En tránsito',fecha_recepcion:o.st==='R'?DL0(o.rd):'',dias_retraso:o.st==='R'?Math.max(0,o.rd-o.eta):''}))));
+ add('Conteos',['folio','fecha','hora','almacen','conto','insumos_contados','con_diferencia','valor_ajustado'],S.conts.map(c=>({folio:c.folio,fecha:DL0(c.d),hora:HT(c.h),almacen:c.alm,conto:c.usr,insumos_contados:c.n,con_diferencia:c.dif,valor_ajustado:+c.val.toFixed(2)})));
+ add('Catalogo',['clave_articulo','clave_alpha','articulo','categoria','unidad','empaque_compra','costo_referencia','proveedor','vida_util_meses'],ITEMS.map(it=>({clave_articulo:it.sku,clave_alpha:'',articulo:it.n,categoria:CATS[it.cat].n,unidad:it.u,empaque_compra:it.e,costo_referencia:it.c,proveedor:it.p,vida_util_meses:it.v})));
+ add('Almacenes',['almacen','clave_alpha','nombre','tipo','responsable'],ALM.map(s=>({almacen:s.k,clave_alpha:'',nombre:s.n,tipo:s.t==='c'?'Almacén central':'Unidad',responsable:s.r})));
+ add('Areas',['area','clave_alpha','nombre','unidades'],AREAS.map(a=>({area:a.k,clave_alpha:'',nombre:a.n,unidades:UNI.filter(s=>s.a.includes(a.k)).map(s=>s.k).join(', ')})));
+ add('Proveedores',['proveedor','clave_alpha','nombre','tiempo_entrega_dias'],PROV.map(p=>({proveedor:p.k,clave_alpha:'',nombre:p.n,tiempo_entrega_dias:p.lt})));
+ const D=[
+  ['Movimientos','tipo_mov','INI inventario inicial · ENT recepción de compra en el central · ENV envío del central a una unidad · RCU recepción del envío en la unidad · SAL entrega a un área · AJE ajuste que suma · AJS ajuste que resta · DIF diferencia en recepción (informativo, no mueve existencia)','texto','ENV'],
+  ['Movimientos','folio','Documento que agrupa renglones: RC recepción de compra, EN envío, RE recepción en unidad, VS vale de entrega, CF conteo físico, AJ ajuste o baja, II inventario inicial','texto','EN-00112'],
+  ['Movimientos','almacen / almacen_destino','Almacén afectado; en los envíos, almacen es el central y almacen_destino la unidad','clave','CEN / NTE'],
+  ['Movimientos','area_consumo','Solo en entregas: área que usó el insumo','clave','URG'],
+  ['Movimientos','cantidad','Siempre positiva; el sentido lo da tipo_mov','número','12'],
+  ['Movimientos','documento_origen','Requisición que originó el envío, o envío que originó la recepción','texto','RQ-NTE-0031'],
+  ['Movimientos','saldo_almacen','Existencia que quedó en el almacén después del renglón (kardex)','número','40'],
+  ['Envios','cantidad_recibida / diferencia','Lo que confirmó la unidad al recibir y lo que faltó','número','10 / 2'],
+  ['Requisiciones','estado','Pendiente, Surtida o Surtida parcial','texto','Surtida'],
+  ['Resumen_existencias','punto_reorden / maximo','Unidades: 4 y 12 días de su consumo. Central: los de compras de la red','número','19 / 56'],
+  ['Compras_sugeridas','punto_reorden','Consumo de la red × (días de entrega + 7 de revisión semanal + 10 de seguridad)','número','420'],
+  ['Compras_sugeridas','cantidad_sugerida','Lo que falta para el máximo (reorden + 21 días), redondeado al empaque de compra','número','400'],
+  ['Catalogo / Almacenes / Areas / Proveedores','clave_alpha','Vacía: el cliente la llena con la clave equivalente en ALPHA para que la automatización traduzca','texto','']];
+ add('Diccionario',['hoja','campo','descripcion','tipo','ejemplo'],D.map(([hoja,campo,descripcion,tipo,ejemplo])=>({hoja,campo,descripcion,tipo,ejemplo})));
+ return {wb,n:mv.length};
+}
+async function exportX(){
+ const st=$('#xp-st');st.textContent='Preparando…';
+ try{const X=await loadX();const {wb,n}=workbook(X);const buf=X.write(wb,{bookType:'xlsx',type:'array',compression:true});st.textContent=`${n0(n)} movimientos en el archivo`;
+  await saveFile(`almacenes_demo_${iso(HOY)}.xlsx`,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
+ catch(e){st.textContent='No se pudo cargar el generador de Excel. Revisa la conexión e inténtalo otra vez.'}
+}
+
+// ===== Kardex =====
+function openK(sku){
+ const it=IT[sku],a=ALMK();
+ const lots=C.lots.filter(l=>l.sku===sku&&(!a||l.alm===a));
+ const mv=S.movs.filter(m=>m.sku===sku&&(!a||m.alm===a||m.dst===a)).sort((x,y)=>y.d-x.d||y.h-x.h||y.id-x.id).slice(0,40);
+ $('#k-body').innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><h2 style="font-size:26px">${esc(it.n)}</h2><p class="mute" style="margin-top:6px">${esc(it.sku)} · ${esc(CATS[it.cat].n)} · por ${esc(it.u)} · empaque de compra ${n0(it.e)} · ${esc(PV[it.p].n)} (${PV[it.p].lt} días) · ${m2(it.c)}</p></div><button type="button" id="k-x" style="flex:none">${I('x')}Cerrar</button></div>
+ <div class="card" style="padding:8px"><div class="scroll"><table><thead><tr><th>Almacén</th><th class="r">Existencia</th><th class="r">Consumo por día</th><th class="r">Alcanza</th><th class="r">Reorden</th><th class="r">Pedido o en camino</th><th>Estado</th></tr></thead><tbody>${ALM.map(s=>{const r=C.st[s.k+'|'+sku],red=s.k==='CEN'?' <small class="mute">red</small>':'';return `<tr${a===s.k?' style="background:color-mix(in srgb,var(--sea) 40%,transparent)"':''}><td><b>${esc(s.n)}</b></td><td class="r">${uq(sku,r.st)}</td><td class="r">${n1(r.c)}${red}</td><td class="r">${isFinite(r.cov)?n1(r.cov)+' días':'—'}</td><td class="r">${n0(r.PR)}${red}</td><td class="r">${n0(r.pend)}</td><td>${pill(r.e)}</td></tr>`}).join('')}</tbody></table></div></div>
+ <h3>Lotes${a?' en '+esc(AL[a].n):''}</h3><div class="card" style="padding:8px"><div class="scroll"><table><thead><tr><th>Almacén</th><th>Lote</th><th>Caduca</th><th class="r">Cantidad</th></tr></thead><tbody>${lots.map(l=>`<tr><td>${esc(AL[l.alm].c)}</td><td>${esc(l.lote)}</td><td>${fdy(l.cad)} ${l.dias<0?pill('ven'):''}</td><td class="r">${uq(sku,l.q)}</td></tr>`).join('')||`<tr><td colspan="4" class="mute">Sin existencia.</td></tr>`}</tbody></table></div></div>
+ <h3>Kardex · últimos 40 movimientos</h3><div class="card" style="padding:8px"><div class="scroll"><table><thead><tr><th>Fecha</th><th>Folio</th><th>Tipo</th><th>Almacén</th><th>Destino o área</th><th class="r">Cantidad</th><th class="r">Saldo</th></tr></thead><tbody>${mv.map(m=>{const out=['SAL','ENV','AJS'].includes(m.t)&&!(a&&m.dst===a),sg=m.t==='DIF'?'':out?'−':'+';return `<tr><td>${fd(m.d)} <small class="mute">${hh(m.h)}</small></td><td>${esc(m.folio)}</td><td>${TIP[m.t]}</td><td>${esc(AL[m.alm].c)}</td><td>${m.t==='ENV'?'→ '+esc(AL[m.dst].c):m.area?esc(AR[m.area].n):esc(m.con)}</td><td class="r">${sg} ${n0(m.q)}</td><td class="r">${m.t==='ENV'&&a&&m.dst===a?'—':n0(m.so)}</td></tr>`}).join('')}</tbody></table></div></div>`;
+ const dl=$('#dlg-k');if(!dl.open)dl.showModal();
+}
+
+const PAGES={red:{panel:pRed,existencias:()=>pExist(null),consumo:pConsumo,caducidades:()=>pCad(null),movimientos:()=>pMov(null),catalogo:pCat,exportar:pExport,guia:pGuia},
+ central:{panel:pCentral,surtir:pSurtir,compras:pCompras,conteo:()=>pConteo('CEN'),existencias:()=>pExist('CEN'),caducidades:()=>pCad('CEN'),movimientos:()=>pMov('CEN'),guia:pGuia},
+ unidad:{panel:()=>pUnit(ALMK()),pedir:()=>pPedir(ALMK()),recibir:()=>pRecibir(ALMK()),entregar:()=>pEntregar(ALMK()),conteo:()=>pConteo(ALMK()),existencias:()=>pExist(ALMK()),movimientos:()=>pMov(ALMK()),guia:pGuia}};
+
+// ===== acciones =====
+const num=v=>{const n=Math.round(+v);return isFinite(n)&&n>0?n:0};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-sku],[data-act]');if(!b)return;
+ if(b.dataset.sku){openK(b.dataset.sku);return}
+ const act=b.dataset.act,a=ALMK(),usr=a?AL[a].r:'Dirección';
+ if(act==='rq-sug'){DR.req[a]=(C.pide[a]||[]).map(p=>({sku:p.sku,q:p.q}));render()}
+ else if(act==='rq-del'){DR.req[a]=DR.req[a].filter(l=>l.sku!==b.dataset.s);render()}
+ else if(act==='rq-add'){const s=$('#rq-add').value;if(s){DR.req[a].push({sku:s,q:Math.max(1,Math.ceil((C.st[a+'|'+s].MX||0)-C.st[a+'|'+s].us))});render()}}
+ else if(act==='rq-send'){const lines=DR.req[a].map(l=>({sku:l.sku,q:num(l.q)})).filter(l=>l.q>0);if(!lines.length){toast('Escribe al menos una cantidad');return}const nota=$('#rq-nota').value.trim();DR.req[a]=[];addOps([{o:'REQ',alm:a,lines,usr,nota}],`Requisición enviada al central con ${lines.length} ${pl(lines.length,'insumo','insumos')}`)}
+ else if(act==='surt'){const r=S.reqs.find(x=>x.folio===b.dataset.r);if(!r)return;const D=DR.surt[r.folio]||{};const lines=r.lines.map(l=>({sku:l.sku,q:Math.min(num(D[l.sku]??Math.min(l.q,S.usable('CEN',l.sku,HOY))),S.usable('CEN',l.sku,HOY))})).filter(l=>l.q>0);if(!lines.length){toast('No hay nada que surtir');return}delete DR.surt[r.folio];addOps([{o:'SURT',req:r.folio,lines,usr}],`${r.folio} surtida y enviada a ${AL[r.alm].n}`)}
+ else if(act==='rcu'){const e2=S.envs.find(x=>x.folio===b.dataset.e);if(!e2)return;const D=DR.rcu[e2.folio]||{};const lines=e2.lines.map(l=>({sku:l.sku,q:Math.min(l.q,D[l.sku]===undefined?l.q:Math.max(0,Math.round(+D[l.sku]||0)))}));const dif=lines.filter((l,i)=>l.q<e2.lines[i].q).length;delete DR.rcu[e2.folio];addOps([{o:'RCU',env:e2.folio,lines,usr}],`Envío ${e2.folio} recibido${dif?` con ${dif} ${pl(dif,'diferencia','diferencias')}`:' completo'}`)}
+ else if(act==='vl-add'){DR.vale[a].lines.push({sku:'INY-001',q:''});render()}
+ else if(act==='vl-del'){DR.vale[a].lines.splice(+b.dataset.i,1);if(!DR.vale[a].lines.length)DR.vale[a].lines.push({sku:'INY-001',q:''});render()}
+ else if(act==='vl-send'){const V=DR.vale[a],lines=[];for(const l of V.lines){const q=num(l.q);if(!q)continue;const ex=lines.find(x=>x.sku===l.sku);if(ex)ex.q+=q;else lines.push({sku:l.sku,q})}
+  if(!lines.length){toast('Escribe al menos una cantidad');return}
+  const short=lines.find(l=>l.q>S.usable(a,l.sku,HOY));if(short){toast(`Solo hay ${uq(short.sku,S.usable(a,short.sku,HOY))} de ${IT[short.sku].n}`);return}
+  const rec=$('#vl-rec').value.trim();DR.vale[a]={area:V.area,lines:[{sku:'INY-001',q:''}]};addOps([{o:'SAL',alm:a,area:V.area,lines,usr,nota:rec?'Recibe: '+rec:''}],`Entrega registrada a ${AR[V.area].n}`)}
+ else if(act==='cnt-fill'){const D=DR.cnt[a];for(const it of ITEMS)if((!F.cn.cat||it.cat===F.cn.cat)&&(S.tot(a,it.sku)>0||C.st[a+'|'+it.sku].c>0))D[it.sku]=String(S.tot(a,it.sku));UPD();cntSum()}
+ else if(act==='cnt-clear'){DR.cnt[a]={};UPD();cntSum()}
+ else if(act==='cnt-apply'){const D=DR.cnt[a],lines=Object.keys(D).filter(k=>D[k]!==''&&isFinite(+D[k])).map(k=>({sku:k,q:Math.max(0,Math.round(+D[k]))}));if(!lines.length){toast('Captura al menos un conteo');return}const dif=lines.filter(l=>l.q!==S.tot(a,l.sku)).length;DR.cnt[a]={};addOps([{o:'CONTEO',alm:a,lines,usr}],`Conteo aplicado: ${lines.length} contados, ${dif} con diferencia`)}
+ else if(act==='baja'){const l=C.lots.find(x=>x.alm===b.dataset.a&&x.sku===b.dataset.s&&x.lote===b.dataset.l);if(l)addOps([{o:'BAJA',alm:l.alm,sku:l.sku,lote:l.lote,usr:AL[l.alm].r}],`Baja del lote ${l.lote}: ${uq(l.sku,l.q)}`)}
+ else if(act==='oc-gen'){const by={};for(const r of C.sug)if(DR.sel[r.sku])(by[r.p]=by[r.p]||[]).push({sku:r.sku,q:r.q});const ops=Object.entries(by).map(([prov,lines])=>({o:'OC',prov,lines,usr:'Rosa Gálvez'}));if(ops.length){DR.sel=null;addOps(ops,`Se generaron ${ops.length} ${pl(ops.length,'orden','órdenes')} de compra`)}}
+ else if(act==='rec'){const o=S.ocs.find(x=>x.folio===b.dataset.o);if(o)addOps([{o:'REC',oc:o.folio,lots:o.lines.map(l=>({lote:'L2612-'+(1000+Math.floor(Math.random()*9000)),cad:HOY+Math.round(IT[l.sku].v*30*.85)})),usr:AL.CEN.r}],`Compra ${o.folio} recibida en el central`)}
+ else if(act==='pg'){F.pg=Math.max(0,F.pg+ +b.dataset.v);UPD()}
+ else if(act==='xlsx')exportX();
+ else if(act==='txt')saveFile(`conteo_fisico_${F.tx}_${iso(HOY)}.txt`,new Blob([txt(F.tx)],{type:'text/plain'}));
+ else if(act==='txt-copy')navigator.clipboard.writeText(txt(F.tx)).then(()=>toast('TXT copiado'),()=>toast('No se pudo copiar'));
+});
+document.addEventListener('input',e=>{
+ const t=e.target,a=ALMK();
+ if(t.dataset.f){const [g,k]=t.dataset.f.split('.');const v=t.type==='checkbox'?t.checked:t.value;if(k)F[g][k]=v;else F[g]=v;F.pg=0;if(UPD)UPD();if(t.dataset.f==='cn.cat')cntSum();return}
+ const d=t.dataset.dr;if(!d)return;
+ if(d==='rq'){const l=DR.req[a].find(x=>x.sku===t.dataset.s);if(l)l.q=t.value}
+ else if(d==='surt'){(DR.surt[t.dataset.r]=DR.surt[t.dataset.r]||{})[t.dataset.s]=t.value}
+ else if(d==='rcu'){const D=(DR.rcu[t.dataset.e]=DR.rcu[t.dataset.e]||{});D[t.dataset.s]=t.value;const en=S.envs.find(x=>x.folio===t.dataset.e),l=en.lines.find(x=>x.sku===t.dataset.s),v=Math.max(0,Math.min(l.q,Math.round(+t.value||0)));$(`#df-${t.dataset.e}-${t.dataset.s}`).innerHTML=v<l.q?`<span class="pill p-mg">−${n0(l.q-v)}</span>`:'<span class="mute">0</span>'}
+ else if(d==='cnt'){const D=DR.cnt[a];if(t.value==='')delete D[t.dataset.s];else D[t.dataset.s]=t.value;$('#cd-'+t.dataset.s).innerHTML=cdTxt(S.tot(a,t.dataset.s),D[t.dataset.s]);cntSum()}
+ else if(d==='vl-q'){DR.vale[a].lines[+t.dataset.i].q=t.value}
+ else if(d==='vl-sku'){DR.vale[a].lines[+t.dataset.i].sku=t.value;render()}
+ else if(d==='vl-area'){DR.vale[a].area=t.value}
+});
+document.addEventListener('change',e=>{const c=e.target.closest('[data-sel]');if(c){DR.sel[c.dataset.sel]=c.checked;render()}});
+$('#k-body').addEventListener('click',e=>{if(e.target.closest('#k-x'))$('#dlg-k').close()});
+$('#role').addEventListener('change',e=>{location.hash=e.target.value+'-panel'});
+$('#t-undo').addEventListener('click',undo);$('#ft-undo').addEventListener('click',undo);
+$('#ft-reset').addEventListener('click',()=>{$('#c-n').textContent=n0(OPS.length);$('#dlg-c').showModal()});
+$('#c-no').addEventListener('click',()=>$('#dlg-c').close());
+$('#c-si').addEventListener('click',()=>{OPS=[];save();Object.assign(DR,{req:{},vale:{},cnt:{},surt:{},rcu:{},sel:null});$('#dlg-c').close();rebuild();toast('La demo volvió a sus datos originales')});
+addEventListener('hashchange',route);
+
+// ===== explicaciones por pantalla =====
+let HELPON=true;try{HELPON=localStorage.getItem('almacenes-demo-help')!=='0'}catch(e){}
+const H_EX=[['Existencia','Lo que hay físicamente en el almacén, incluidos lotes vencidos que aún no se dan de baja.'],['Consumo por día','Promedio de lo que pidieron las áreas en los últimos 28 días, incluido lo que no se pudo entregar.'],['Alcanza','Días que dura la existencia utilizable al ritmo de consumo actual.'],['Reorden y máximo','En unidades: se pide al bajar de 4 días de consumo y se rellena hasta 12 días. En el central se usan los de compras de toda la red.'],['Pedido o en camino','Lo que ya se pidió al central o viene en un envío; evita pedir dos veces lo mismo.'],['Estado','Agotado, Por pedir, En camino, Comprar, Suficiente o Exceso (más de 30 días en unidades, 60 en el central).'],['Kardex','Toca el nombre de cualquier insumo para ver su existencia en cada almacén, sus lotes y sus últimos movimientos con saldo.']];
+const H_MV=[['Un renglón por lote','Si una entrega toma dos lotes distintos, aparece en dos renglones con el mismo folio.'],['Tipos','Recepción de compra, envío a unidad, recepción de envío, entrega a área, ajustes, diferencias e inventario inicial.'],['Folio','Identifica el documento: RC compra, EN envío, RE recepción, VS vale de entrega, CF conteo, AJ ajuste, II inventario inicial.'],['Filtros','Busca por insumo, folio o lote, y filtra por tipo, área y fechas.'],['Renglones resaltados','Son los que se capturaron en esta demo; el resto es simulado.']];
+const H_CA=[['Lotes por caducar','Cada lote con su fecha de caducidad y los días que le quedan; en rosa, 30 días o menos.'],['Primero en caducar, primero en salir','Las entregas y los envíos toman siempre el lote que caduca antes, para reducir mermas.'],['Dar de baja','Un lote vencido ya no se entrega: el botón lo saca de la existencia como baja por caducidad.']];
+const H_CN=[['Lotes vencidos o por vencer','Vencidos para dar de baja y lotes que caducan en 30 días o menos para usarlos primero.'],['Hoja de conteo','Se captura lo que hay en el anaquel. "Llenar con sistema" copia la existencia para corregir solo lo distinto.'],['Diferencia','Contado menos sistema: en rosa si falta y en azul si sobra.'],['Aplicar conteo','Genera un folio CF y ajusta solo los insumos con diferencia; los demás quedan como contados.'],['Conteos anteriores','Historial de conteos con cuántos insumos tuvieron diferencia y su valor.']];
+const HELP={
+ 'red-panel':[['Título del día','Se calcula con los datos: cuántos insumos hay que comprar y cuántos envíos van en camino.'],['Indicadores','Valor de todo el inventario, consumo de 30 días contra los 30 anteriores, compra sugerida y lotes por caducar en 90 días.'],['Flujo de abasto','Los 5 pasos de la cadena: las unidades piden, el central surte, el envío viaja, la unidad recibe y entrega a sus áreas. En rosa, el paso con pendientes.'],['Consumo semanal por unidad','Pesos entregados a las áreas por semana, apilados por unidad. Se ve la tendencia y qué unidad consume más.'],['Tarjetas de unidades','Pendientes de cada unidad, su consumo y su última actividad. "Entrar como" abre la vista de esa unidad.'],['¿Dónde se usó?','Consumo de los últimos 30 días por área en toda la red.'],['Insumos con mayor consumo','Los que más dinero mueven; toca uno para ver su kardex.'],['Actividad reciente','Cada documento registrado en la red: quién, cuándo y en qué almacén.']],
+ 'red-existencias':[['Matriz de la red','Cada fila es un insumo y cada columna un almacén: número grande, existencia; número chico, días que alcanza.'],['Colores','Fondo rosa: agotado. Punto rosa: hay que pedir o comprar. Punto café: viene en camino. Fondo azul: exceso.'],['Red y consumo de la red','Suma de los 5 almacenes y consumo diario de las 4 unidades juntas.'],['Filtros','Busca por nombre o clave, por categoría o solo los que requieren atención.'],['Kardex','Toca el nombre del insumo para ver lotes y movimientos.']],
+ 'red-consumo':[['Tabla unidad por área','Responde "¿dónde se usó?": lo entregado a cada área de cada unidad en el periodo; más intenso el color, más consumo.'],['Pesos o unidades','Sin insumo elegido se suma en pesos; al elegir un insumo se ve en sus unidades (piezas, cajas, bolsas).'],['Qué consume cada área','Los 10 insumos que más usa el área elegida.'],['Lo que no se pudo entregar','Pedidos de las áreas que no se surtieron porque la unidad no tenía existencia: muestra dónde faltó abasto.']],
+ 'red-caducidades':H_CA,'red-movimientos':H_MV,
+ 'red-catalogo':[['Almacenes','El central y las 4 unidades, con responsable, días en que cada unidad pide y sus áreas.'],['Insumos','Clave, unidad de manejo, empaque de compra, costo de referencia, proveedor y vida útil.'],['Proveedores','Tiempo de entrega y porcentaje de órdenes que llegaron a tiempo.'],['clave_alpha','En el Excel, cada catálogo trae esta columna vacía para escribir la clave equivalente en ALPHA ERP.']],
+ 'red-exportar':[['Flujo de integración','La app registra, exporta a Excel, una automatización traduce claves y valida, y ALPHA carga la información.'],['Excel de 14 hojas','Movimientos, requisiciones, envíos, existencias por lote, sugeridos, órdenes, conteos, catálogos y un diccionario de campos.'],['Filtro de fechas','Permite exportar solo un periodo o solo lo capturado, como haría una carga diaria.'],['TXT de conteo','Archivo por almacén con clave y cantidad, pensado para la lectura de inventario físico de ALPHA.'],['Por confirmar','Preguntas para Castelec antes de conectar, porque su formato de importación de inventario no es público.']],
+ 'central-panel':[['Flujo del central','Recibir requisiciones, surtir y enviar, comprar, recibir compras y contar. En rosa, lo que tiene pendientes.'],['Nivel de servicio','Porcentaje de lo que pidieron las unidades en 30 días que el central sí pudo surtir.'],['Requisiciones por surtir','Pedidos de las unidades que esperan; el central surte de lunes a sábado lo pedido el día anterior.'],['Bitácora del central','Envíos, recepciones de compra, órdenes y conteos con hora y responsable.'],['Insumos que requieren atención','Agotados en el central o que ya tocaron su punto de reorden de compra.']],
+ 'central-surtir':[['Requisición pendiente','Documento RQ que mandó una unidad: quién lo pidió, cuándo y qué insumos.'],['Pidió y existencia del central','Lo solicitado contra lo que hay en el central; "No alcanza" avisa que solo se puede surtir una parte.'],['Surtir','Cantidad que sale; se propone lo pedido o lo disponible y se puede corregir.'],['Surtir y enviar','Crea un envío EN que sale del central con sus lotes y queda en tránsito hasta que la unidad lo recibe.'],['Requisiciones surtidas','Historial con el porcentaje surtido y el estado del envío.']],
+ 'central-compras':[['Compras sugeridas','Insumos cuya existencia en toda la red más lo que viene en camino ya no cubre la entrega del proveedor más 17 días (7 de revisión semanal y 10 de seguridad).'],['Sugerido','Lo que falta para llegar al máximo (reorden más 21 días), redondeado al empaque de compra.'],['Generar órdenes','Crea una orden de compra por proveedor con los insumos marcados.'],['Cuándo comprar','Calendario de los próximos 14 días: el día en que cada insumo tocará su punto de reorden si el consumo sigue igual.'],['Órdenes de compra','En tránsito y recibidas, con días de retraso. "Recibir" registra la entrada al central con lote y caducidad.']],
+ 'central-conteo':H_CN,'central-existencias':H_EX,'central-caducidades':H_CA,'central-movimientos':H_MV,
+ 'unidad-panel':[['Los 5 pasos de la unidad','Pedir al central, esperar a que surta, recibir, entregar a las áreas y contar. En rosa, lo que tiene pendientes, con su botón para ir a hacerlo.'],['Indicadores','Valor de la existencia, consumo de 30 días, insumos agotados y lotes por caducar.'],['Bitácora','Cada documento que registró la unidad, con hora y responsable: así se ve que cada proceso queda registrado.'],['¿Dónde se usó?','Consumo de 30 días por área de esta unidad.'],['Insumos que requieren atención','Agotados, por pedir o con pedido en camino.']],
+ 'unidad-pedir':[['Requisición nueva','Documento RQ que llega al central. Ya trae los insumos que bajaron de su punto de reorden.'],['Sugerido','Lo que falta para cubrir 12 días de consumo, descontando existencia y lo que ya viene en camino.'],['Pedir','Cantidad que se manda; se puede cambiar, quitar renglones o agregar insumos.'],['Enviar requisición','Queda pendiente en el central hasta que la surta.'],['Mis requisiciones','Estado de cada pedido: pendiente, surtida o surtida parcial, el porcentaje surtido y si ya se recibió.']],
+ 'unidad-recibir':[['Envío en tránsito','Lo que el central ya mandó a esta unidad, con la requisición de origen y quién lo surtió.'],['Lote y caducidad','Los lotes viajan con su fecha; al recibir entran tal cual a la existencia de la unidad.'],['Llegó','Por defecto es lo enviado. Si llegó menos, se escribe lo real y la diferencia queda registrada.'],['Confirmar recepción','Crea un folio RE y suma la existencia. Las diferencias quedan como renglón informativo para aclarar con el central.'],['Recepciones anteriores','Historial con cuándo salió, cuándo llegó y si hubo diferencias.']],
+ 'unidad-entregar':[['Vale de salida','Documento VS que registra cada entrega: es lo que responde "¿dónde se usó?".'],['Área que recibe','Urgencias, Consulta, Laboratorio y demás áreas de la unidad.'],['Renglones','Insumo y cantidad; se muestra lo disponible y no deja entregar más de lo que hay.'],['Registrar entrega','Descuenta la existencia tomando primero el lote que caduca antes.'],['Entregas recientes','Últimos vales de la unidad con área, renglones e importe.']],
+ 'unidad-conteo':H_CN,'unidad-existencias':H_EX,'unidad-movimientos':H_MV};
+function help(key){const L=HELP[key];if(!L)return '';return `<details class="help"${HELPON?' open':''}><summary>${I('help')}¿Qué ves en esta pantalla?</summary><dl>${L.map(([t,d])=>`<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl></details>`}
+
+// ===== guía de la demo =====
+function lateTxt(){const o=S.ocs.filter(x=>x.st==='R'&&!x.u).sort((x,y)=>(y.rd-y.eta)-(x.rd-x.eta))[0];if(!o||o.rd-o.eta<3)return '';const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];return `<li>La orden ${esc(o.folio)} de ${esc(PV[o.prov].n)} llegó ${o.rd-o.eta} días tarde en ${MES[dt(o.rd).getUTCMonth()]} y provocó faltantes en las unidades.</li>`}
+function pGuia(){
+ const DN=['dom','lun','mar','mié','jue','vie','sáb'];
+ const steps=[['Comprar','Almacén Central','Compras','OC','Ninguno todavía: la orden queda en tránsito'],['Recibir la compra','Almacén Central','Compras','RC','Suma al central, con lote y caducidad'],['Pedir','Unidad','Pedir al central','RQ','Ninguno: queda pendiente en el central'],['Surtir y enviar','Almacén Central','Surtir requisiciones','EN','Resta al central; el envío queda en tránsito'],['Recibir el envío','Unidad','Recibir envíos','RE','Suma a la unidad; registra diferencias'],['Entregar a las áreas','Unidad','Entregar a áreas','VS','Resta a la unidad y registra dónde se usó'],['Contar y dar de baja','Central y unidades','Conteo y bajas','CF y AJ','Ajusta diferencias y saca lotes vencidos'],['Exportar','Dirección','Exportar a ALPHA','Excel y TXT','Ninguno: lleva la información al ERP']];
+ const tour=[['Dirección','red-panel','Presenta la red, el flujo de abasto y los pendientes de cada unidad.'],['Unidad Oriente','oriente-pedir','Envía la requisición: ya trae los insumos sugeridos.'],['Almacén Central','central-surtir','Surte las requisiciones de Oriente y Poniente; aparecen como envíos en tránsito.'],['Unidad Norte','norte-recibir','Confirma el envío pendiente; baja una cantidad para mostrar cómo se registra una diferencia.'],['Unidad Norte','norte-entregar','Registra una entrega a Quirófano o Urgencias.'],['Unidad Poniente','poniente-conteo','Da de baja el lote vencido y aplica un conteo físico.'],['Almacén Central','central-compras','Genera las órdenes de compra y recibe la que llega hoy.'],['Dirección','red-exportar','Muestra cómo todo sale a Excel para ALPHA ERP. Al terminar, usa "Restablecer" en el menú.']];
+ const gl=[['Existencia utilizable','Existencia sin contar lotes vencidos; es lo único que se puede entregar o enviar.'],['Consumo diario','Promedio de lo que pidieron las áreas en 28 días, incluido lo que no se pudo entregar por falta de existencia.'],['Días que alcanza','Existencia utilizable entre consumo diario.'],['Punto de reorden','Nivel en el que hay que reabastecer. Unidades: 4 días de consumo. Central: consumo de toda la red × (días de entrega del proveedor + 7 + 10).'],['Máximo','Hasta dónde se rellena. Unidades: 12 días. Central: reorden más 21 días.'],['Primero en caducar, primero en salir','Regla con la que salen los lotes en entregas y envíos.'],['Requisición (RQ)','Pedido de una unidad al central.'],['Envío (EN)','Lo que surte el central; viaja un día y queda en tránsito hasta que la unidad lo recibe.'],['Diferencia en recepción','Lo que salió del central y no llegó a la unidad; se registra para aclararlo.'],['Vale de salida (VS)','Entrega de la unidad a un área; es la base del "¿dónde se usó?".'],['Nivel de servicio','Porcentaje de lo pedido por las unidades que el central pudo surtir en 30 días.'],['Kardex','Historial de movimientos de un insumo con el saldo que queda después de cada uno.']];
+ const st=[['ago','Agotado: no hay existencia utilizable.'],['ped','Por pedir: la unidad bajó de su punto de reorden y no ha pedido.'],['cam','En camino: ya se pidió o ya viene un envío.'],['com','Comprar: el central debe generar una orden de compra.'],['ok','Suficiente: arriba del punto de reorden.'],['exc','Exceso: más de 30 días en unidades o 60 en el central.'],['P','Requisición pendiente de surtir.'],['X','Surtida parcial: el central no tenía todo.'],['T','En tránsito: envío u orden en camino.'],['ven','Lote vencido: hay que darlo de baja.']];
+ return {t:'Guía de la demo',s:'Qué muestra esta demo, cómo está organizada la red, para qué sirve cada pantalla y cómo presentarla paso a paso.',
+  h:`<section class="card"><div class="ch"><h2>Qué es esta demo</h2></div><p style="max-width:80ch">Es un sistema de control de almacenes para una red clínica, funcionando con datos simulados. Responde tres preguntas: <b>cuánto se usa</b>, <b>dónde se usó</b> y <b>cuándo hay que comprar</b>. Cada almacén registra sus propios procesos y todo queda listo para exportarse a ALPHA ERP. Puedes capturar movimientos: se guardan en este navegador y se pueden deshacer o restablecer.</p>
+  <div class="kpis" style="margin-top:16px">${[['clock','13 semanas','14 sep al 12 dic 2026; la fecha de trabajo es el sábado 12'],['ware','5 almacenes','Un almacén central y 4 unidades'],['box','36 insumos','7 categorías de material médico, con lote y caducidad'],['list',n0(S.simN)+' movimientos','Simulados día por día con horarios y responsables']].map(([ic,b,s])=>`<div class="kpi"><div class="t"><span>${I(ic)}</span>${b}</div><small>${s}</small></div>`).join('')}</div></section>
+  <section class="card"><div class="ch"><div><h2>Cómo está organizada la red</h2><p>Los insumos entran por el central y llegan a las áreas a través de las unidades</p></div></div>
+  <div class="net"><div class="nd"><span class="ic">${I('truck')}</span><b>4 proveedores</b><small>Entregan en 6 a 12 días al central</small></div><span class="ar">${I('arrow')}</span>
+  <div class="nd" style="border-color:var(--teal)"><span class="ic" style="background:var(--teal);color:#fff">${I('ware')}</span><b>Almacén Central</b><small>Compra, guarda y surte. No entrega a áreas.</small></div><span class="ar">${I('arrow')}</span>
+  <div class="nd"><span class="ic">${I('unit')}</span><b>4 unidades</b>${UNI.map(u=>`<small><b style="font-size:13px">${esc(u.c)}</b> · pide ${u.rq.map(d=>DN[d]).join(', ')}</small>`).join('')}</div><span class="ar">${I('arrow')}</span>
+  <div class="nd"><span class="ic">${I('out')}</span><b>6 áreas</b><small>${AREAS.map(a=>esc(a.n)).join(', ')}</small></div></div></section>
+  <section class="card"><div class="ch"><div><h2>El ciclo de abasto, paso a paso</h2><p>Quién hace cada paso, en qué pantalla, qué documento genera y cómo mueve el inventario</p></div></div>
+  <div class="scroll"><table><thead><tr><th></th><th>Paso</th><th>Quién</th><th>Pantalla</th><th>Documento</th><th>Efecto en el inventario</th></tr></thead><tbody>${steps.map((s,i)=>`<tr><td><span class="pill p-sea">${i+1}</span></td><td><b>${s[0]}</b></td><td>${s[1]}</td><td>${s[2]}</td><td>${s[3]}</td><td class="w">${s[4]}</td></tr>`).join('')}</tbody></table></div></section>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">${[['net','Dirección','red','Ve toda la red: panel con el flujo de abasto, existencias de los 5 almacenes, dónde se usó, caducidades, movimientos, catálogo y exportación a ALPHA.'],['ware','Almacén Central','central','Surte las requisiciones de las unidades, genera y recibe compras, cuenta su inventario y da de baja lotes vencidos.'],['unit','Cada unidad','norte','Pide al central, recibe los envíos, entrega a sus áreas y hace su conteo físico. Cada paso deja un documento con hora y responsable.']].map(([ic,t,r,d])=>`<section class="card unitc"><div class="tp"><span class="ic" style="width:40px;height:40px;border-radius:12px;background:var(--sea);display:grid;place-items:center">${I(ic)}</span><h3>${t}</h3></div><p>${d}</p><a class="lnk" href="#${r}-panel" style="display:inline-flex;gap:6px;align-items:center">Entrar como ${t==='Cada unidad'?'Unidad Norte':t} ${I('arrow','width:16px;height:16px')}</a></section>`).join('')}</div>
+  <section class="card"><div class="ch"><div><h2>Recorrido sugerido para presentarla</h2><p>Unos 10 minutos; cada paso abre la pantalla indicada</p></div></div>
+  <ol class="tour">${tour.map(([r,h,d])=>`<li><div><b>${r}</b> · ${d}</div><a class="lnk" href="#${h}" style="display:inline-flex;gap:6px;align-items:center;flex:none">Ir ${I('arrow','width:16px;height:16px')}</a></li>`).join('')}</ol></section>
+  <section class="card"><div class="ch"><h2>Conceptos clave</h2></div><dl class="gl">${gl.map(([t,d])=>`<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl></section>
+  <section class="card"><div class="ch"><h2>Estados y colores</h2></div><dl class="gl">${st.map(([k,d])=>`<div><dt>${pill(k)}</dt><dd>${d}</dd></div>`).join('')}</dl></section>
+  <div class="grid2"><section class="card"><div class="ch"><h2>Qué es simulado</h2></div><ul class="ul">
+   <li>Insumos, costos, proveedores, unidades, áreas y personas son de ejemplo.</li>
+   <li>El consumo sigue días y horarios de cada área, con más uso de pruebas respiratorias, cubrebocas y N95 desde finales de octubre.</li>
+   <li>Las unidades piden en días fijos y el central surte al día siguiente; las compras se revisan los lunes.</li>
+   ${lateTxt()}
+   <li>Hay lotes comprados de más que vencieron, para mostrar bajas y alertas de caducidad.</li></ul></section>
+  <section class="card"><div class="ch"><h2>Qué hay que confirmar con el cliente</h2></div><ul class="ul">
+   <li>Si las compras son centralizadas o cada unidad compra.</li>
+   <li>Los días de reorden y máximo de cada insumo, y si hay insumos críticos con reglas propias.</li>
+   <li>Quién autoriza las requisiciones y si hay montos o insumos que requieren aprobación.</li>
+   <li>Cómo registran hoy las entregas a las áreas: vale, receta, paciente o centro de costo.</li>
+   <li>El formato de importación de ALPHA ERP y las claves equivalentes de insumos y almacenes.</li></ul></section></div>`};
+}
+
+// ===== arranque =====
+$('#help-t').checked=HELPON;$('#help-t').addEventListener('change',e=>{HELPON=e.target.checked;try{localStorage.setItem('almacenes-demo-help',HELPON?'1':'0')}catch(x){}for(const d of $$('details.help'))d.open=HELPON});
+$('#role').innerHTML=ROLES.map(r=>`<option value="${r.k}">${esc(r.n)}</option>`).join('');
+S=build(OPS);C=calc(S);if(S.bad.length){OPS=OPS.filter(o=>!S.bad.includes(o));save()}
+route();
+}
+</script>
+</body>
+</html>

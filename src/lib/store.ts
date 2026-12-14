@@ -1,0 +1,119 @@
+// Operaciones capturadas en la demo. Se guardan en este navegador y se
+// reproducen sobre la simulación en cada cambio (ver `build(ops)` del motor).
+
+import { useMemo, useSyncExternalStore } from "react";
+import { create } from "zustand";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import { build, calc, type Calc, type Operation, type SimState } from "@/lib/engine";
+import { currentMinute } from "@/lib/format";
+
+export const STORAGE_KEY = "almacenes-demo:operaciones:v1";
+
+export interface Snapshot {
+  S: SimState;
+  C: Calc;
+}
+
+/** Operación sin los sellos que pone el store (hora y grupo). */
+export type NewOperation = Operation extends infer O ? (O extends Operation ? Omit<O, "minute" | "group"> : never) : never;
+
+interface OperationsState {
+  ops: Operation[];
+  /**
+   * Registra una o varias operaciones como un solo grupo (se deshacen juntas).
+   * Devuelve cuántas no procedieron, por ejemplo por falta de existencia.
+   */
+  addOps(ops: NewOperation[]): { rejected: number };
+  /** Quita el último grupo capturado. Devuelve falso si no había nada. */
+  undo(): boolean;
+  /** Borra todas las capturas y vuelve a los datos originales. */
+  reset(): void;
+}
+
+// Sin `localStorage` (pruebas o render en servidor) se usa memoria.
+const memory = new Map<string, string>();
+const memoryStorage: StateStorage = {
+  getItem: (name) => memory.get(name) ?? null,
+  setItem: (name, value) => void memory.set(name, value),
+  removeItem: (name) => void memory.delete(name),
+};
+
+function browserStorage(): StateStorage {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+  } catch {
+    // Almacenamiento bloqueado (modo privado o políticas del navegador).
+  }
+  return memoryStorage;
+}
+
+// La simulación base tarda unos 100 ms: se guarda el último resultado por lista de operaciones.
+let cache: { ops: Operation[]; snapshot: Snapshot } | undefined;
+
+/** Reconstruye la simulación con las operaciones dadas (con memoria del último resultado). */
+export function snapshotOf(ops: Operation[]): Snapshot {
+  if (cache?.ops === ops) return cache.snapshot;
+  const S = build(ops);
+  const snapshot = { S, C: calc(S) };
+  cache = { ops, snapshot };
+  return snapshot;
+}
+
+export const useOperations = create<OperationsState>()(
+  persist(
+    (set, get) => ({
+      ops: [],
+      addOps(newOps) {
+        const group = Date.now();
+        const minute = currentMinute();
+        const stamped = newOps.map((op) => ({ ...op, group, minute }) as Operation);
+        const candidate = [...get().ops, ...stamped];
+        const { S } = snapshotOf(candidate);
+        // Igual que la demo original: lo que no procede no se guarda.
+        const ops = S.rejected.length ? candidate.filter((op) => !S.rejected.includes(op)) : candidate;
+        set({ ops });
+        return { rejected: S.rejected.length };
+      },
+      undo() {
+        const ops = get().ops;
+        if (!ops.length) return false;
+        const group = ops[ops.length - 1].group;
+        let end = ops.length;
+        while (end > 0 && ops[end - 1].group === group) end--;
+        set({ ops: ops.slice(0, end) });
+        return true;
+      },
+      reset() {
+        set({ ops: [] });
+      },
+    }),
+    {
+      name: STORAGE_KEY,
+      version: 1,
+      storage: createJSONStorage(browserStorage),
+      partialize: (state) => ({ ops: state.ops }),
+      // Se lee después del primer render (ver StoreHydrator) para que coincida con el HTML estático.
+      skipHydration: true,
+    },
+  ),
+);
+
+/** Simulación y cálculos al día de trabajo, con las capturas aplicadas. */
+export function useSnapshot(): Snapshot {
+  const ops = useOperations((state) => state.ops);
+  return useMemo(() => snapshotOf(ops), [ops]);
+}
+
+const subscribeHydration = (onChange: () => void) => useOperations.persist.onFinishHydration(onChange);
+
+/**
+ * Falso en el servidor y en el primer render del navegador, mientras se leen
+ * las capturas guardadas. Úsalo para mostrar un skeleton y evitar parpadeos.
+ */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribeHydration,
+    () => useOperations.persist.hasHydrated(),
+    () => false,
+  );
+}

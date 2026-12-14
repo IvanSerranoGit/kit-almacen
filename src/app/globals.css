@@ -1,0 +1,299 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Tokens de la dirección A · Clínico sobrio (docs/04-plan.md §3.2).
+ * Este archivo es el único lugar donde viven colores, radios, sombras y tipografía.
+ */
+
+@theme inline {
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  /* Escala tipográfica: 12 meta · 13 etiqueta · 14 base escritorio · 16 base móvil · 18 sección · 24 página · 30 cifra */
+  /* 11 px: solo para el número de los contadores sobre un ícono */
+  --text-badge: 0.6875rem;
+  --text-badge--line-height: 1;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.45;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.45;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.45;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.3;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.2;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Estados: base (punto e ícono), foreground (texto) y soft (fondo) */
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft: var(--info-soft);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Radios: 6 px elementos pequeños · 8 px controles · 12 px superficies · 999 px solo badges */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 1.5);
+  --radius-3xl: calc(var(--radius) * 1.5);
+  --radius-4xl: 999px;
+
+  /* Sombras: ninguna en reposo; solo superposiciones (popover, menú, sheet, toast) */
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: var(--shadow-overlay);
+  --shadow-lg: var(--shadow-overlay);
+  --shadow-xl: var(--shadow-overlay);
+  --shadow-2xl: var(--shadow-overlay);
+}
+
+:root {
+  --radius: 0.5rem;
+
+  --background: #f6f7f9;
+  --foreground: #18212b;
+  --card: #ffffff;
+  --card-foreground: #18212b;
+  --popover: #ffffff;
+  --popover-foreground: #18212b;
+  --primary: #0b6b74;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e7f2f3;
+  --secondary: #eef1f4;
+  --secondary-foreground: #18212b;
+  --muted: #eef1f4;
+  --muted-foreground: #5b6675;
+  --accent: #e7f2f3;
+  --accent-foreground: #18212b;
+  --border: #e3e7ec;
+  --input: #8a95a3;
+  --ring: #0b6b74;
+
+  --destructive: #c8322b;
+  --danger: #c8322b;
+  --danger-foreground: #a32620;
+  --danger-soft: #fbeceb;
+  --warning: #b7650b;
+  --warning-foreground: #8a4b06;
+  --warning-soft: #fbf1e3;
+  --info: #2563a8;
+  --info-foreground: #1f5594;
+  --info-soft: #e9f1fa;
+  --success: #1e7b4f;
+  --success-foreground: #19663f;
+  --success-soft: #e6f4ec;
+
+  --chart-1: #0b6b74;
+  --chart-2: #3a929a;
+  --chart-3: #7dbdc2;
+  --chart-4: #bfdde0;
+  --chart-5: #c5ccd4;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #18212b;
+  --sidebar-primary: #0b6b74;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e7f2f3;
+  --sidebar-accent-foreground: #0b6b74;
+  --sidebar-border: #e3e7ec;
+  --sidebar-ring: #0b6b74;
+
+  --shadow-overlay: 0 8px 24px -8px rgb(16 24 32 / 0.16), 0 1px 2px rgb(16 24 32 / 0.06);
+}
+
+.dark {
+  --background: #0d1216;
+  --foreground: #e6ebef;
+  --card: #141b21;
+  --card-foreground: #e6ebef;
+  --popover: #141b21;
+  --popover-foreground: #e6ebef;
+  --primary: #3fb1b9;
+  --primary-foreground: #06262a;
+  --primary-soft: #12313a;
+  --secondary: #1a232b;
+  --secondary-foreground: #e6ebef;
+  --muted: #1a232b;
+  --muted-foreground: #94a1ad;
+  --accent: #12313a;
+  --accent-foreground: #e6ebef;
+  --border: #24303a;
+  --input: #5c6b79;
+  --ring: #3fb1b9;
+
+  --destructive: #f0706a;
+  --danger: #f0706a;
+  --danger-foreground: #f0706a;
+  --danger-soft: #3a1917;
+  --warning: #e8a04b;
+  --warning-foreground: #e8a04b;
+  --warning-soft: #35250f;
+  --info: #7aaee8;
+  --info-foreground: #7aaee8;
+  --info-soft: #14283f;
+  --success: #5bc28f;
+  --success-foreground: #5bc28f;
+  --success-soft: #12301f;
+
+  --chart-1: #3fb1b9;
+  --chart-2: #2c8b93;
+  --chart-3: #1f666d;
+  --chart-4: #17474d;
+  --chart-5: #3a4652;
+
+  --sidebar: #10161b;
+  --sidebar-foreground: #e6ebef;
+  --sidebar-primary: #3fb1b9;
+  --sidebar-primary-foreground: #06262a;
+  --sidebar-accent: #12313a;
+  --sidebar-accent-foreground: #3fb1b9;
+  --sidebar-border: #24303a;
+  --sidebar-ring: #3fb1b9;
+
+  /* En oscuro las superposiciones se separan con su borde de 1 px, sin sombra */
+  --shadow-overlay: 0 0 0 0 transparent;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent) transparent;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    /* 16 px en móvil y 14 px en escritorio */
+    @apply bg-background text-base text-foreground antialiased md:text-sm;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "ss01" 0;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 22%, transparent);
+    color: var(--foreground);
+  }
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* Objetivos táctiles de 44 px en móvil para los controles de shadcn */
+  @media (max-width: 47.99rem) {
+    /* `asChild` cambia el data-slot del botón (dialog-trigger, popover-trigger…): se identifica por variante y tamaño */
+    :is(button, a)[data-variant][data-size]:not([data-size="xs"], [data-size="icon-xs"]),
+    [data-slot="input"],
+    [data-slot="select-trigger"] {
+      min-height: 2.75rem;
+    }
+    :is(button, a)[data-variant][data-size^="icon"]:not([data-size="icon-xs"]) {
+      min-width: 2.75rem;
+    }
+    :is(button, a)[data-variant][data-size]:not([data-size^="icon"], [data-size="xs"]) {
+      padding-inline: 1rem;
+      font-size: 1rem;
+    }
+  }
+
+  /* Término técnico con ayuda: subrayado punteado discreto */
+  .term {
+    text-decoration: underline dotted;
+    text-decoration-color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+    text-underline-offset: 3px;
+    cursor: help;
+  }
+}
+
+/*
+ * El borde de controles (--input) es más oscuro que el de shadcn para cumplir 3 : 1,
+ * así que su relleno translúcido se vería gris: el buscador usa el tono secundario.
+ * Va sin capa para ganarle a la utilidad del componente.
+ */
+[data-slot="command-input-wrapper"] [data-slot="input-group"] {
+  border-color: transparent;
+  background: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Dirección sobria: los paneles oscurecen el fondo sin desenfocarlo. */
+[data-slot="sheet-overlay"],
+[data-slot="dialog-overlay"] {
+  backdrop-filter: none;
+}
