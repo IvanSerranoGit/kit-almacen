@@ -62,42 +62,40 @@ export interface Screen {
   group: "Hoy" | "Consultas" | "Integración";
   /** Va en la barra inferior en móvil (las demás quedan en "Más"). */
   tab?: boolean;
-  /** Fase del plan en la que se construye la pantalla. */
-  phase: number;
 }
 
-const INICIO = (phase: number): Screen => ({ slug: "inicio", label: "Inicio", shortLabel: "Inicio", icon: House, group: "Hoy", tab: true, phase });
-const EXISTENCIAS = (phase: number, tab = false): Screen => ({ slug: "existencias", label: "Existencias", shortLabel: "Existencias", icon: Boxes, group: "Consultas", tab, phase });
-const MOVIMIENTOS = (phase: number): Screen => ({ slug: "movimientos", label: "Movimientos", shortLabel: "Movimientos", icon: ArrowLeftRight, group: "Consultas", phase });
-const CADUCIDADES = (phase: number, tab = false): Screen => ({ slug: "caducidades", label: "Caducidades", shortLabel: "Caducidades", icon: CalendarClock, group: "Consultas", tab, phase });
+const INICIO: Screen = { slug: "inicio", label: "Inicio", shortLabel: "Inicio", icon: House, group: "Hoy", tab: true };
+const EXISTENCIAS = (tab = false): Screen => ({ slug: "existencias", label: "Existencias", shortLabel: "Existencias", icon: Boxes, group: "Consultas", tab });
+const MOVIMIENTOS: Screen = { slug: "movimientos", label: "Movimientos", shortLabel: "Movimientos", icon: ArrowLeftRight, group: "Consultas" };
+const CADUCIDADES = (tab = false): Screen => ({ slug: "caducidades", label: "Caducidades", shortLabel: "Caducidades", icon: CalendarClock, group: "Consultas", tab });
 
 export const SCREENS: Record<RoleKind, Screen[]> = {
   unit: [
-    INICIO(2),
-    { slug: "pedir", label: "Pedir al central", shortLabel: "Pedir", icon: ClipboardList, group: "Hoy", tab: true, phase: 3 },
-    { slug: "recibir", label: "Recibir envíos", shortLabel: "Recibir", icon: PackageCheck, group: "Hoy", tab: true, phase: 3 },
-    { slug: "entregar", label: "Entregar a áreas", shortLabel: "Entregar", icon: Forward, group: "Hoy", tab: true, phase: 3 },
-    { slug: "conteo", label: "Conteo y bajas", shortLabel: "Conteo", icon: ClipboardCheck, group: "Hoy", phase: 3 },
-    EXISTENCIAS(3),
-    MOVIMIENTOS(3),
+    INICIO,
+    { slug: "pedir", label: "Pedir al central", shortLabel: "Pedir", icon: ClipboardList, group: "Hoy", tab: true },
+    { slug: "recibir", label: "Recibir envíos", shortLabel: "Recibir", icon: PackageCheck, group: "Hoy", tab: true },
+    { slug: "entregar", label: "Entregar a áreas", shortLabel: "Entregar", icon: Forward, group: "Hoy", tab: true },
+    { slug: "conteo", label: "Conteo y bajas", shortLabel: "Conteo", icon: ClipboardCheck, group: "Hoy" },
+    EXISTENCIAS(),
+    MOVIMIENTOS,
   ],
   central: [
-    INICIO(4),
-    { slug: "surtir", label: "Surtir requisiciones", shortLabel: "Surtir", icon: Truck, group: "Hoy", tab: true, phase: 4 },
-    { slug: "compras", label: "Compras", shortLabel: "Compras", icon: ShoppingCart, group: "Hoy", tab: true, phase: 4 },
-    { slug: "conteo", label: "Conteo y bajas", shortLabel: "Conteo", icon: ClipboardCheck, group: "Hoy", tab: true, phase: 4 },
-    EXISTENCIAS(4),
-    CADUCIDADES(4),
-    MOVIMIENTOS(4),
+    INICIO,
+    { slug: "surtir", label: "Surtir requisiciones", shortLabel: "Surtir", icon: Truck, group: "Hoy", tab: true },
+    { slug: "compras", label: "Compras", shortLabel: "Compras", icon: ShoppingCart, group: "Hoy", tab: true },
+    { slug: "conteo", label: "Conteo y bajas", shortLabel: "Conteo", icon: ClipboardCheck, group: "Hoy", tab: true },
+    EXISTENCIAS(),
+    CADUCIDADES(),
+    MOVIMIENTOS,
   ],
   network: [
-    INICIO(5),
-    EXISTENCIAS(5, true),
-    { slug: "consumo", label: "¿Dónde se usó?", shortLabel: "Consumo", icon: ChartColumn, group: "Consultas", tab: true, phase: 5 },
-    CADUCIDADES(5, true),
-    MOVIMIENTOS(5),
-    { slug: "catalogo", label: "Catálogo", shortLabel: "Catálogo", icon: BookOpen, group: "Consultas", phase: 5 },
-    { slug: "exportar", label: "Exportar a ALPHA", shortLabel: "Exportar", icon: FileSpreadsheet, group: "Integración", phase: 5 },
+    INICIO,
+    EXISTENCIAS(true),
+    { slug: "consumo", label: "¿Dónde se usó?", shortLabel: "Consumo", icon: ChartColumn, group: "Consultas", tab: true },
+    CADUCIDADES(true),
+    MOVIMIENTOS,
+    { slug: "catalogo", label: "Catálogo", shortLabel: "Catálogo", icon: BookOpen, group: "Consultas" },
+    { slug: "exportar", label: "Exportar a ALPHA", shortLabel: "Exportar", icon: FileSpreadsheet, group: "Integración" },
   ],
 };
 
@@ -121,7 +119,7 @@ export function pendingCount(role: Role, slug: string, { S, C }: Snapshot): numb
     if (slug === "compras") return C.purchaseSuggestions.length;
     if (slug === "conteo") return C.lots.filter((l) => l.warehouse === "CEN" && l.daysLeft < 0).length;
     return 0;
-  }
+ }
   if (slug === "pedir") return C.requestSuggestions[w!]?.length ?? 0;
   if (slug === "recibir") return S.shipments.filter((e) => e.status === "T" && e.dest === w).length;
   if (slug === "conteo") return C.lots.filter((l) => l.warehouse === w && l.daysLeft < 0).length;

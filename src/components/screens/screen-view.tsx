@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Construction } from "lucide-react";
+import { Compass } from "lucide-react";
 import { ROLE_BY_KEY, findScreen, screenHref, type RoleKey } from "@/lib/navigation";
 import { useHydrated } from "@/lib/store";
 import { EmptyState } from "@/components/app/empty-state";
@@ -102,20 +102,18 @@ export function ScreenView({ role: roleKey, slug }: { role: RoleKey; slug: strin
     }
   }
 
-  // Las demás pantallas se construyen en las siguientes fases del plan.
+  // Ruta sin pantalla: no debería ocurrir, porque las rutas salen de la misma lista.
   return (
     <>
       <PageHeader title={screen.label} description={role.name} />
       <div className="rounded-xl border bg-card">
         <EmptyState
-          icon={Construction}
-          title={`Esta pantalla se construye en la fase ${screen.phase}`}
-          description="Ya funcionan el Almacén Central y las cuatro unidades, con búsqueda, kardex y detalle de documentos."
+          icon={Compass}
+          title="Esta pantalla no está disponible"
+          description={`Vuelve al Inicio de ${role.name} para seguir.`}
           action={
             <Button asChild size="lg" variant="outline">
-              <Link href={screenHref(role.kind === "unit" ? role.key : "central", "inicio")}>
-                {role.kind === "unit" ? `Ir al Inicio de ${role.name}` : "Ir al Almacén Central"}
-              </Link>
+              <Link href={screenHref(role.key, "inicio")}>Ir al Inicio</Link>
             </Button>
           }
         />

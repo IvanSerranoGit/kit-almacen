@@ -1,0 +1,6 @@
+# Solo se sube lo necesario para construir el sitio.
+qa
+referencia
+docs
+out
+.next

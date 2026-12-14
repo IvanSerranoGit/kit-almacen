@@ -94,6 +94,11 @@ export const useOperations = create<OperationsState>()(
       partialize: (state) => ({ ops: state.ops }),
       // Se lee después del primer render (ver StoreHydrator) para que coincida con el HTML estático.
       skipHydration: true,
+      // Si lo guardado no es una lista de operaciones, se ignora y se parte de los datos originales.
+      merge: (persisted, current) => {
+        const ops = (persisted as { ops?: unknown } | null)?.ops;
+        return { ...current, ops: Array.isArray(ops) ? (ops as Operation[]) : [] };
+      },
     },
   ),
 );

@@ -37,6 +37,7 @@ import {
 import { useHydrated, useOperations, useSnapshot } from "@/lib/store";
 import { DataTable, createColumns } from "@/components/app/data-table";
 import { EmptyState } from "@/components/app/empty-state";
+import { ErrorScreen } from "@/components/app/error-screen";
 import { ItemCombobox } from "@/components/app/item-combobox";
 import { KpiRow, KpiStat } from "@/components/app/kpi-stat";
 import { ProcessRail, type ProcessStep } from "@/components/app/process-rail";
@@ -523,6 +524,12 @@ export function DesignShowcase() {
               </Button>
             }
           />
+        </div>
+      </Section>
+
+      <Section title="Estado de error" note="Si una pantalla falla, la navegación sigue a la mano y siempre hay una salida.">
+        <div data-slot="error-demo">
+          <ErrorScreen retry={() => toast("Reintentar vuelve a dibujar la pantalla")} />
         </div>
       </Section>
 

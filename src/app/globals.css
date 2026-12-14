@@ -212,6 +212,8 @@
     @apply border-border outline-ring/50;
   }
   html {
+    /* Al tabular, lo enfocado no queda tapado por la barra superior ni por la inferior en móvil. */
+    scroll-padding-block: 4.5rem 6rem;
     @apply font-sans;
     color-scheme: light;
     -webkit-text-size-adjust: 100%;
@@ -296,4 +298,12 @@
 [data-slot="sheet-overlay"],
 [data-slot="dialog-overlay"] {
   backdrop-filter: none;
+}
+
+/* Foco del botón principal: el anillo normal casi no contrasta junto a un fondo del mismo color,
+   así que se separa con un aro del fondo de la página. */
+[data-slot="button"][data-variant="default"]:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--ring);
 }
