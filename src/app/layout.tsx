@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans } from "next/font/google";
 import { AppToaster } from "@/components/app/app-toaster";
-import { StoreHydrator } from "@/components/app/store-hydrator";
+import { CAPTURES_GUARD, StoreHydrator } from "@/components/app/store-hydrator";
 import { ThemeProvider } from "@/components/app/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
@@ -36,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es-MX" className={plex.variable} suppressHydrationWarning>
       <body className="min-h-dvh">
+        <script dangerouslySetInnerHTML={{ __html: CAPTURES_GUARD }} />
         <ThemeProvider>
           <StoreHydrator />
           <TooltipProvider delayDuration={200}>{children}</TooltipProvider>

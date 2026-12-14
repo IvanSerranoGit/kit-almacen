@@ -232,12 +232,14 @@ export function NetworkHome({ role }: { role: Role }) {
                 <li key={unit.key}>
                   <Link
                     href={screenHref(ROLE_BY_WAREHOUSE[unit.key].key, "inicio")}
-                    aria-label={`Entrar a ${unit.name}`}
                     className="flex min-h-11 items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <span className="flex items-baseline justify-between gap-3">
-                        <span className="font-medium">{unit.shortName}</span>
+                        <span className="font-medium">
+                          <span className="sr-only">Entrar a Unidad </span>
+                          {unit.shortName}
+                        </span>
                         <span>{formatMoney(value)}</span>
                       </span>
                       <span className="flex flex-wrap gap-1.5">

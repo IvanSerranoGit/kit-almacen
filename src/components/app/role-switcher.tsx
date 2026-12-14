@@ -69,14 +69,15 @@ export function RoleSwitcher({ role }: { role: Role }) {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              aria-label={`Espacio de trabajo: ${role.name}. Cambiar de espacio`}
               className="border bg-card data-open:bg-sidebar-accent group-data-[collapsible=icon]:border-0"
             >
+              <span className="sr-only">Espacio de trabajo:</span>
               <RoleAvatar role={role} active />
               <span className="flex min-w-0 flex-1 flex-col leading-tight">
                 <span className="truncate font-medium text-foreground">{role.name}</span>
                 <span className="truncate text-xs text-muted-foreground">{role.person}</span>
               </span>
+              <span className="sr-only">. Cambiar de espacio</span>
               <ChevronsUpDown aria-hidden className="ml-auto text-muted-foreground" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
@@ -133,11 +134,12 @@ export function MobileRoleSwitcher({ role }: { role: Role }) {
       <SheetTrigger asChild>
         <button
           type="button"
-          aria-label={`Espacio de trabajo: ${role.name}. Cambiar de espacio`}
           className="-ml-1.5 flex h-11 min-w-0 items-center gap-2 rounded-lg px-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
         >
+          <span className="sr-only">Espacio de trabajo:</span>
           <RoleAvatar role={role} active />
           <span className="truncate font-medium">{role.name}</span>
+          <span className="sr-only">. Cambiar de espacio</span>
           <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </SheetTrigger>

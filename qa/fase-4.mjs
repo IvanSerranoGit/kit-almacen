@@ -113,7 +113,7 @@ for (const width of [390, 1440]) {
 
     // Recibir la que llega hoy.
     const today = onOrder.filter({ hasText: "Llega hoy" }).first();
-    const folio = (await today.getByRole("button", { name: /Ver detalle de/ }).getAttribute("aria-label")).replace("Ver detalle de ", "");
+    const folio = (await today.getByRole("button", { name: /Ver detalle de/ }).textContent()).match(/OC-\d{4}-\d{4}/)[0];
     await today.getByRole("button", { name: /Recibir compra/ }).click();
     await visible(page.getByText(`Compra ${folio} recibida`), `${tag}: no avisó de la compra recibida`);
     expect((await onOrder.count()) === before + 3, `${tag}: la orden recibida sigue en camino`);

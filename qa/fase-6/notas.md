@@ -8,7 +8,28 @@ Publicada en https://almacenes-demo.vercel.app
 - `npm run build`: sin errores (53 páginas). `npm test`: 23 pruebas pasan. `tsc --noEmit` y `eslint .`: limpios.
 - `impeccable detect`: sin hallazgos.
 - Se repitieron `qa/fase-3.mjs`, `qa/fase-4.mjs` y `qa/fase-5.mjs`: sin problemas.
-- **Lighthouse: no se midió.** La herramienta no se pudo ejecutar en esta sesión; queda pendiente.
+- Lighthouse en móvil sobre el link público: cumple la meta (ver abajo).
+
+## Lighthouse 13.8 en móvil, sobre https://almacenes-demo.vercel.app
+Meta: accesibilidad ≥ 95 y rendimiento ≥ 90.
+
+| Pantalla | Rendimiento | Accesibilidad | Buenas prácticas | LCP |
+|---|---|---|---|---|
+| Dirección › Inicio | 98 | 100 | 100 | 1.0 s |
+| Dirección › Existencias | 100 | 100 | 100 | 1.2 s |
+| Dirección › Exportar | 100 | 100 | 100 | 0.9 s |
+| Norte › Inicio | 99 | 100 | 100 | 1.1 s |
+| Norte › Pedir | 99 | 100 | 100 | 1.0 s |
+| Norte › Movimientos | 100 | 100 | 100 | 1.1 s |
+| Central › Surtir | 99 | 100 | 100 | 1.0 s |
+| Central › Compras | 99 | 100 | 100 | 1.2 s |
+
+La primera medición dio 88 a 90 de rendimiento (LCP de 3.4 s). Se corrigió así:
+- El HTML estático ya trae el contenido con los datos originales; antes mostraba un esqueleto hasta ejecutar el JavaScript.
+- Cada página descarga solo el código de su pantalla; antes descargaba el de todas.
+- Si el navegador tiene capturas guardadas, el contenido espera oculto a que se lean, para no mostrar cifras viejas. Comprobado recargando con el JavaScript retrasado.
+
+Lighthouse también marcó botones cuyo nombre accesible no incluía su texto visible (selector de espacio, unidades del Inicio de dirección y filas que abren un detalle). Ahora el nombre empieza con la acción y conserva el contenido de la fila.
 
 ## Lista de `02-diseno.md §14`, sobre las 42 rutas
 Cada ruta se abrió a 390, 768 y 1440 px, en claro y oscuro (252 cargas).
@@ -29,7 +50,7 @@ Los 8 pasos del recorrido guiado, capturando de verdad en cada uno: Oriente pide
 
 ## Estados
 - Vacío: ya estaban en cada lista y tabla (fases 3 a 5).
-- Carga: esqueleto mientras se leen las capturas guardadas.
+- Carga: esqueleto mientras llega el código de una pantalla al navegar.
 - Error (nuevo): «No se pudo mostrar esta pantalla», con Reintentar y Restablecer la demo. La navegación sigue disponible. Se ve en `/design/`, porque con datos dañados no se logra provocar: el motor los descarta.
 - Página no encontrada (nueva): «Esta página no existe», con enlace al Inicio de Dirección.
 
@@ -43,6 +64,5 @@ Los 8 pasos del recorrido guiado, capturando de verdad en cada uno: Oriente pide
 Comprobado en https://almacenes-demo.vercel.app a 390 px: la raíz lleva al Inicio de Dirección con las cifras del escenario, se puede capturar una requisición, el Excel se descarga y una ruta inexistente responde 404 con la página propia.
 
 ## Pendiente
-- Medir Lighthouse en móvil (meta: accesibilidad ≥ 95 y rendimiento ≥ 90).
 - Abrir el Excel en Excel y en Google Sheets (viene de la Fase 5).
 - Cronometrar el recorrido con una persona presentando.

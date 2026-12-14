@@ -137,10 +137,10 @@ export function CentralSupply() {
                   <li key={r.folio}>
                     <button
                       type="button"
-                      aria-label={`Ver detalle de ${r.folio}`}
                       onClick={() => openDocument(r.folio)}
                       className="flex min-h-11 w-full flex-col gap-1 px-4 py-2.5 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                     >
+                      <span className="sr-only">Ver detalle de {r.folio}. </span>
                       <span className="flex items-center justify-between gap-2">
                         <span>{r.folio}</span>
                         <StatusBadge status={shipment ? transitStatusKey(shipment.status) : requisitionStatusKey(r.status)} />

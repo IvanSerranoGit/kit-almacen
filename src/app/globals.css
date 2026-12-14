@@ -307,3 +307,8 @@
     0 0 0 2px var(--background),
     0 0 0 4px var(--ring);
 }
+
+/* Con capturas guardadas, el contenido espera a que se lean (ver StoreHydrator). */
+html[data-captures] #contenido {
+  visibility: hidden;
+}

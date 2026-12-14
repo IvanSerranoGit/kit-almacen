@@ -221,10 +221,10 @@ export function CentralPurchases() {
                   <li key={o.folio} className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:gap-4 md:px-5">
                     <button
                       type="button"
-                      aria-label={`Ver detalle de ${o.folio}`}
                       onClick={() => openDocument(o.folio)}
                       className="flex min-h-11 min-w-0 flex-1 flex-col gap-0.5 rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
+                      <span className="sr-only">Ver detalle de {o.folio}. </span>
                       <span className="font-medium">
                         {o.folio} · {SUPPLIER_BY_KEY[o.supplier].name}
                         {o.captured && <span className="text-xs font-normal text-muted-foreground"> · capturada</span>}

@@ -80,10 +80,11 @@ export function DataTable<TData extends RowData>({
               {onRowClick ? (
                 <button
                   type="button"
-                  aria-label={rowLabel?.(row.original)}
                   onClick={() => onRowClick(row.original)}
                   className="block min-h-11 w-full px-4 py-3 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:bg-primary-soft active:bg-muted"
                 >
+                  {/* La acción va primero y el contenido de la fila se conserva en el nombre accesible. */}
+                  {rowLabel && <span className="sr-only">{rowLabel(row.original)}. </span>}
                   {renderMobileRow(row.original)}
                 </button>
               ) : (
