@@ -4,10 +4,11 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
-import { build, calc, type Calc, type Operation, type SimState } from "@/lib/engine";
+import { build, calc, type Calc, type Config, type Operation, type SimState } from "@/lib/engine";
+import { useConfig } from "@/lib/config-store";
 import { currentMinute } from "@/lib/format";
 
-export const STORAGE_KEY = "almacenes-demo:operaciones:v1";
+export const STORAGE_KEY = "almacenes-demo:diart:operaciones:v1";
 
 export interface Snapshot {
   S: SimState;
@@ -47,15 +48,20 @@ function browserStorage(): StateStorage {
   return memoryStorage;
 }
 
-// La simulación base tarda unos 100 ms: se guarda el último resultado por lista de operaciones.
-let cache: { ops: Operation[]; snapshot: Snapshot } | undefined;
+// La simulación base tarda decenas de milisegundos: se guarda el último resultado por lista de operaciones.
+let simulation: { ops: Operation[]; S: SimState } | undefined;
+let cache: { S: SimState; config: Config; snapshot: Snapshot } | undefined;
 
-/** Reconstruye la simulación con las operaciones dadas (con memoria del último resultado). */
-export function snapshotOf(ops: Operation[]): Snapshot {
-  if (cache?.ops === ops) return cache.snapshot;
-  const S = build(ops);
-  const snapshot = { S, C: calc(S) };
-  cache = { ops, snapshot };
+/**
+ * Reconstruye la simulación con las operaciones dadas y la calcula con la configuración
+ * vigente (con memoria del último resultado). Cambiar la configuración no repite la simulación.
+ */
+export function snapshotOf(ops: Operation[], config: Config = useConfig.getState().config): Snapshot {
+  if (simulation?.ops !== ops) simulation = { ops, S: build(ops) };
+  const { S } = simulation;
+  if (cache?.S === S && cache.config === config) return cache.snapshot;
+  const snapshot = { S, C: calc(S, config) };
+  cache = { S, config, snapshot };
   return snapshot;
 }
 
@@ -106,7 +112,8 @@ export const useOperations = create<OperationsState>()(
 /** Simulación y cálculos al día de trabajo, con las capturas aplicadas. */
 export function useSnapshot(): Snapshot {
   const ops = useOperations((state) => state.ops);
-  return useMemo(() => snapshotOf(ops), [ops]);
+  const config = useConfig((state) => state.config);
+  return useMemo(() => snapshotOf(ops, config), [ops, config]);
 }
 
 const subscribeHydration = (onChange: () => void) => useOperations.persist.onFinishHydration(onChange);

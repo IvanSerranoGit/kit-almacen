@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CircleHelp, Ellipsis } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useConfig } from "@/lib/config-store";
 import { pendingCount, screenHref, screensOf, type Role } from "@/lib/navigation";
 import { useSnapshot } from "@/lib/store";
 import { useUi } from "@/lib/ui-store";
@@ -27,7 +28,8 @@ export function MobileTabBar({ role, current }: { role: Role; current?: string }
   const [open, setOpen] = useState(false);
   const snapshot = useSnapshot();
   const setGuideOpen = useUi((state) => state.setGuideOpen);
-  const screens = screensOf(role);
+  const config = useConfig((state) => state.config);
+  const screens = screensOf(role, config);
   const tabs = screens.filter((screen) => screen.tab);
   const more = screens.filter((screen) => !screen.tab);
   const moreActive = more.some((screen) => screen.slug === current);
@@ -35,10 +37,10 @@ export function MobileTabBar({ role, current }: { role: Role; current?: string }
 
   return (
     <nav
-      aria-label={`Menú de ${role.name}`}
+      aria-label={`Menú de ${role.title}`}
       className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid auto-cols-fr grid-flow-col">
         {tabs.map((screen) => {
           const Icon = screen.icon;
           const active = screen.slug === current;
@@ -78,7 +80,7 @@ export function MobileTabBar({ role, current }: { role: Role; current?: string }
                 <SheetTitle className="text-lg font-semibold">Más de {role.name}</SheetTitle>
                 <SheetDescription className="sr-only">Otras pantallas de este espacio y la guía.</SheetDescription>
               </SheetHeader>
-              <ul className="px-2 pb-3">
+              <ul className="max-h-[70dvh] overflow-y-auto px-2 pb-3">
                 {more.map((screen) => {
                   const Icon = screen.icon;
                   const count = pendingCount(role, screen.slug, snapshot);

@@ -1,103 +1,168 @@
-// Simulación de 13 semanas y reproducción de las operaciones capturadas.
-// Portado de `build(ops)` en `referencia/engine.js`. El orden de las llamadas
+// Simulación de 13 semanas de DIART y reproducción de las operaciones capturadas.
+// Es determinística: con la misma semilla da siempre lo mismo. El orden de las llamadas
 // al generador aleatorio es parte del resultado: no reordenar.
+//
+// La historia aleatoria se cierra sola antes de la fecha de trabajo; lo que queda abierto
+// ese día (el escenario de docs/05-indicaciones-diart.md) se escribe a mano al final,
+// así no depende de la semilla ni de la fecha.
 
 import {
-  AREA_BY_KEY,
-  DAYS,
+  BRANCHES,
+  CEDIS,
   DEFAULT_SEED,
+  FAMILIES,
   ITEMS,
-  ITEM_BY_SKU,
+  ITEM_BY_REF,
+  MANAGER_USER,
   PURCHASING_USER,
-  SAFETY_DAYS,
-  SUPPLIER_BY_KEY,
+  SERVICE,
+  SITES,
+  SITE_BY_KEY,
+  SUPPLIERS,
   TODAY,
-  UNITS,
-  WAREHOUSES,
-  WAREHOUSE_BY_KEY,
-  averageDayFactor,
-  expectedDailyUse,
-  isoDate,
+  WORK_DATE,
+  createRng,
+  mainWarehouse,
+  monthDay as monthDayOf,
   pad,
-  weekday,
-  type AreaKey,
-  type SupplierKey,
-  type WarehouseKey,
+  startOf,
+  weekday as weekdayOf,
+  type FamilyKey,
+  type Item,
+  type SiteKey,
 } from "./data";
 import type {
+  Adjustment,
+  AdjustmentKind,
+  AdjustmentLine,
   BuildOptions,
+  Count,
+  CountLine,
+  Difference,
+  DocumentRef,
+  Issue,
   Lot,
+  LotLine,
+  LotStock,
   Movement,
+  MovementType,
   Operation,
+  PickLine,
   PurchaseOrder,
+  PurchaseRequisition,
   QtyLine,
-  Requisition,
-  Shipment,
+  Requirement,
   SimState,
+  Stamp,
+  Supply,
+  Transfer,
 } from "./types";
 
-/** Generador determinístico (mulberry32). */
-function createRng(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/**
+ * Lotes del escenario: 6 que vencen en 30 días o menos y 1 vencido.
+ * Son medidas de poco uso que solo tiene una sede, por eso nadie las consumió.
+ */
+const SCENARIO_LOTS: { site: SiteKey; family: FamilyKey; daysLeft: number; qty: number }[] = [
+  { site: "LEO", family: "STE", daysLeft: -6, qty: 2 },
+  { site: "SAT", family: "GUI", daysLeft: 4, qty: 2 },
+  { site: "CED", family: "STE", daysLeft: 9, qty: 3 },
+  { site: "LEO", family: "BAL", daysLeft: 13, qty: 2 },
+  { site: "PAC", family: "CAT", daysLeft: 18, qty: 3 },
+  { site: "CED", family: "BAL", daysLeft: 24, qty: 4 },
+  { site: "MAR", family: "STE", daysLeft: 29, qty: 1 },
+];
 
-type NewMovement = Omit<Movement, "id" | "balance"> & { balance?: number };
-type AdjustLine = { sku: string; qty: number; lot?: string };
-type FolioSeries = "VS" | "RQ" | "CF" | "RE";
+const SHORT_REASON = "Sin existencia suficiente en CEDIS";
+const LOT_LETTERS = "ABCDEFGHJKLMNPRSTVWX";
 
 class OperationRejected extends Error {}
 
+type NewMovement = Omit<Movement, "id" | "balance" | "lotBalance" | "warehouse">;
+
 export function build(ops: Operation[] = [], options: BuildOptions = {}): SimState {
-  const safetyDays = options.safetyDays ?? SAFETY_DAYS;
   const R = createRng(options.seed ?? DEFAULT_SEED);
+  const start = startOf(options.workDate ?? WORK_DATE);
+  const weekday = (d: number) => weekdayOf(d, start);
+  const monthDay = (d: number) => monthDayOf(d, start);
   const rnd = (a: number, b: number) => a + (b - a) * R();
   const randInt = (a: number, b: number) => Math.floor(rnd(a, b + 1));
   const randMinute = (a: number, b: number) => Math.round(a * 60 + (b - a) * 60 * R());
+  const T = TODAY;
 
   const movements: Movement[] = [];
-  const lots = new Map<string, Lot[]>();
+  const lots = new Map<string, Lot>();
+  const stock = new Map<string, LotStock[]>();
+  const requirements: Requirement[] = [];
+  const supplies: Supply[] = [];
+  const transfers: Transfer[] = [];
+  const receptions: SimState["receptions"] = [];
+  const differences: Difference[] = [];
+  const issues: Issue[] = [];
+  const counts: Count[] = [];
+  const adjustments: Adjustment[] = [];
+  const initialLoads: SimState["initialLoads"] = [];
+  const authorizations: SimState["authorizations"] = [];
+  const purchaseRequisitions: PurchaseRequisition[] = [];
   const purchaseOrders: PurchaseOrder[] = [];
-  const requisitions: Requisition[] = [];
-  const shipments: Shipment[] = [];
-  const counts: SimState["counts"] = [];
-  const shortages: SimState["shortages"] = [];
   const rejected: Operation[] = [];
-  /** Lo que pidieron las áreas por día, por `almacén|clave`. */
-  const demand = new Map<string, Float64Array>();
-  const series: Record<FolioSeries, Partial<Record<WarehouseKey, number>>> = { VS: {}, RQ: {}, CF: {}, RE: {} };
-  const counters = { EN: 0, RC: 0, AJ: 0, OC: 0, II: 0 };
+
+  const requirementByFolio = new Map<string, Requirement>();
+  const issueByFolio = new Map<string, Issue>();
+  const supplyByFolio = new Map<string, Supply>();
+  const transferByFolio = new Map<string, Transfer>();
+  /** Piezas en tránsito por `destino|referencia`. */
+  const transit = new Map<string, number>();
+  /** Piezas en órdenes de compra sin recibir, por referencia. */
+  const onOrder = new Map<string, number>();
+  /** Existencia objetivo por `sede|referencia`: lo que la sede maneja de cada artículo. */
+  const par = new Map<string, number>();
+  const usedLots = new Set<string>();
+  const perSite: Record<string, Partial<Record<SiteKey, number>>> = { RM: {}, SA: {}, RE: {}, CF: {}, HD: {} };
+  const counters = { SU: 0, TR: 0, DF: 0, AJ: 0, CI: 0, RC: 0, EC: 0, RQ: 48210, OC: 3120 };
   let lastId = 0;
 
-  const key = (w: string, sku: string) => w + "|" + sku;
-  const lotsOf = (w: WarehouseKey, sku: string): Lot[] => {
-    let list = lots.get(key(w, sku));
+  const key = (a: string, b: string) => a + "|" + b;
+  const siteFolio = (series: keyof typeof perSite, site: SiteKey, width = 4) => {
+    const n = (perSite[series][site] ?? 0) + 1;
+    perSite[series][site] = n;
+    return `${series}-${site}-${pad(n, width)}`;
+  };
+  const nextFolio = (series: "SU" | "TR" | "DF" | "AJ" | "CI" | "RC" | "EC", width = 5) => `${series}-${pad(++counters[series], width)}`;
+  /** Los folios de ALPHA no son consecutivos para la app: el ERP los usa también para otras cosas. */
+  const erpFolio = (series: "RQ" | "OC") => {
+    counters[series] += randInt(1, 23);
+    return `${series}-${pad(counters[series], 6)}`;
+  };
+
+  const lotsOf = (site: SiteKey, ref: string): LotStock[] => {
+    const k = key(mainWarehouse(site), ref);
+    let list = stock.get(k);
     if (!list) {
       list = [];
-      lots.set(key(w, sku), list);
+      stock.set(k, list);
     }
     return list;
   };
-  const total = (w: WarehouseKey, sku: string) => lotsOf(w, sku).reduce((t, l) => t + l.qty, 0);
-  const usable = (w: WarehouseKey, sku: string, day: number) =>
-    lotsOf(w, sku).reduce((t, l) => t + (l.expiry >= day ? l.qty : 0), 0);
+  const total = (site: SiteKey, ref: string) => lotsOf(site, ref).reduce((t, l) => t + l.qty, 0);
+  const usable = (site: SiteKey, ref: string, day: number) => lotsOf(site, ref).reduce((t, l) => t + (l.expiry >= day ? l.qty : 0), 0);
+  const inTransit = (ref: string, dest?: SiteKey) =>
+    dest ? (transit.get(key(dest, ref)) ?? 0) : SITES.reduce((t, s) => t + (transit.get(key(s.key, ref)) ?? 0), 0);
 
   const push = (m: NewMovement): Movement => {
-    const movement = m as Movement;
-    movement.id = ++lastId;
-    if (movement.balance == null) movement.balance = total(movement.warehouse, movement.sku);
+    const list = lotsOf(m.site, m.ref);
+    const movement: Movement = {
+      ...m,
+      id: ++lastId,
+      warehouse: mainWarehouse(m.site),
+      balance: list.reduce((t, l) => t + l.qty, 0),
+      lotBalance: list.find((l) => l.lot === m.lot)?.qty ?? 0,
+    };
     movements.push(movement);
     return movement;
   };
 
-  const put = (w: WarehouseKey, sku: string, lot: string, expiry: number, qty: number, cost: number) => {
-    const list = lotsOf(w, sku);
+  const put = (site: SiteKey, ref: string, lot: string, expiry: number, qty: number, cost: number) => {
+    const list = lotsOf(site, ref);
     const existing = list.find((x) => x.lot === lot);
     if (existing) existing.qty += qty;
     else {
@@ -106,471 +171,638 @@ export function build(ops: Operation[] = [], options: BuildOptions = {}): SimSta
     }
   };
 
-  /** Toma existencia por primero en caducar, sin tocar lotes vencidos al día `day`. */
-  const take = (w: WarehouseKey, sku: string, qty: number, day: number): Lot[] => {
-    const list = lotsOf(w, sku);
-    const out: Lot[] = [];
+  const prune = (site: SiteKey, ref: string) => {
+    const k = key(mainWarehouse(site), ref);
+    const list = stock.get(k);
+    if (list?.some((l) => l.qty <= 0)) stock.set(k, list.filter((l) => l.qty > 0));
+  };
+
+  /** Toma piezas de la sede. Sin lote indicado, del que caduca primero; nunca de un lote vencido. */
+  const take = (site: SiteKey, ref: string, qty: number, day: number, lot?: string): LotStock[] => {
+    const out: LotStock[] = [];
     let rest = qty;
-    for (const l of list) {
+    for (const l of lotsOf(site, ref)) {
       if (rest <= 0) break;
-      if (l.expiry < day || l.qty <= 0) continue;
+      if (l.expiry < day || l.qty <= 0 || (lot && l.lot !== lot)) continue;
       const taken = Math.min(l.qty, rest);
       l.qty -= taken;
       rest -= taken;
       out.push({ lot: l.lot, expiry: l.expiry, qty: taken, cost: l.cost });
     }
-    lots.set(key(w, sku), list.filter((l) => l.qty > 0));
+    prune(site, ref);
     return out;
   };
 
-  const addDemand = (w: WarehouseKey, sku: string, day: number, qty: number) => {
-    let x = demand.get(key(w, sku));
-    if (!x) {
-      x = new Float64Array(DAYS);
-      demand.set(key(w, sku), x);
-    }
-    x[Math.min(day, TODAY)] += qty;
+  /** Piezas disponibles para un renglón: del lote indicado o de todos los vigentes. */
+  const available = (site: SiteKey, line: PickLine, day: number) =>
+    line.lot ? (lotsOf(site, line.ref).find((l) => l.lot === line.lot && l.expiry >= day)?.qty ?? 0) : usable(site, line.ref, day);
+
+  const newLot = (ref: string, expiry: number, cost: number, day: number): Lot => {
+    let lot: string;
+    do {
+      lot = `${LOT_LETTERS[randInt(0, LOT_LETTERS.length - 1)]}${LOT_LETTERS[randInt(0, LOT_LETTERS.length - 1)]}${pad(randInt(0, 99999), 5)}`;
+    } while (usedLots.has(lot));
+    usedLots.add(lot);
+    const entry: Lot = { ref, lot, expiry, cost, entryDay: day, entered: 0 };
+    lots.set(key(ref, lot), entry);
+    return entry;
   };
+  const priceOf = (item: Item) => Math.round((item.cost * rnd(0.94, 1.08)) / 10) * 10;
 
-  const dailyUse = (w: WarehouseKey, sku: string, day: number) => {
-    const x = demand.get(key(w, sku));
-    let t = 0;
-    let n = 0;
-    for (let i = Math.max(0, day - 28); i < day; i++) {
-      t += x ? x[i] : 0;
-      n++;
-    }
-    return (t + expectedDailyUse(WAREHOUSE_BY_KEY[w], ITEM_BY_SKU[sku]) * (28 - n)) / 28;
-  };
-  const networkDailyUse = (sku: string, day: number) =>
-    UNITS.reduce((t, u) => t + dailyUse(u.key, sku, day), 0);
+  const authorize = (document: string, type: SimState["authorizations"][number]["type"], decision: "approved" | "rejected", stamp: Stamp) =>
+    authorizations.push({ document, type, decision, ...stamp });
 
-  const sumLines = (lines: QtyLine[], sku: string) =>
-    lines.filter((l) => l.sku === sku).reduce((u, l) => u + l.qty, 0);
-  const onOrder = (sku: string) =>
-    purchaseOrders.reduce((t, o) => t + (o.status === "T" ? sumLines(o.lines, sku) : 0), 0);
-  const inTransit = (sku: string, dest?: WarehouseKey) =>
-    shipments.reduce(
-      (t, e) => t + (e.status === "T" && (!dest || e.dest === dest) ? sumLines(e.lines, sku) : 0),
-      0,
-    );
-  const requested = (sku: string, w: WarehouseKey) =>
-    requisitions.reduce(
-      (t, r) => t + (r.status === "P" && r.warehouse === w ? sumLines(r.lines, sku) : 0),
-      0,
-    );
+  // ---------- Procesos (los usan la simulación y las capturas) ----------
 
-  const lotPrefix = (day: number) => "L" + isoDate(day).slice(2, 7).replace("-", "") + "-";
-  const newLot = (day: number) => lotPrefix(day) + pad(randInt(1000, 9999), 4);
-  const nextFolio = (prefix: FolioSeries, w: WarehouseKey, width: number) => {
-    const n = (series[prefix][w] || 0) + 1;
-    series[prefix][w] = n;
-    return prefix + "-" + w + "-" + pad(n, width);
-  };
-
-  // --- operaciones ---
-
-  /** Vale de salida: entrega a un área. */
-  function deliver(day: number, minute: number, w: WarehouseKey, area: AreaKey, lines: QtyLine[], user: string, note?: string, captured?: boolean) {
-    const folio = nextFolio("VS", w, 5);
-    for (const { sku, qty } of lines) {
-      let balance = total(w, sku);
-      const parts = take(w, sku, qty, day);
-      const got = parts.reduce((t, p) => t + p.qty, 0);
-      for (const p of parts) {
-        balance -= p.qty;
-        push({ day, minute, folio, type: "SAL", concept: "Entrega a área", sku, warehouse: w, area, qty: p.qty, lot: p.lot, expiry: p.expiry, cost: p.cost, user, note, balance, captured });
+  /** Consumo por procedimiento: remisión (pide reposición) o salida. */
+  function issue(day: number, minute: number, site: SiteKey, remission: boolean, procedure: string, picks: PickLine[], user: string, captured?: boolean): Issue | null {
+    const folio = siteFolio(remission ? "RM" : "SA", site);
+    const type: MovementType = remission ? "REM" : "SAL";
+    const lines: LotLine[] = [];
+    for (const pick of picks)
+      for (const p of take(site, pick.ref, pick.qty, day, pick.lot)) {
+        lines.push({ ref: pick.ref, lot: p.lot, expiry: p.expiry, cost: p.cost, qty: p.qty });
+        push({ day, minute, folio, type, site, ref: pick.ref, lot: p.lot, expiry: p.expiry, qty: p.qty, cost: p.cost, user, source: procedure, captured });
       }
-      addDemand(w, sku, day, qty);
-      if (got < qty) shortages.push({ day, warehouse: w, area, sku, qty: qty - got });
-    }
+    if (!lines.length) return null;
+    const doc: Issue = { folio, day, minute, user, captured, kind: remission ? "remission" : "issue", site, procedure, service: SERVICE, lines, status: remission ? "pending" : undefined };
+    issues.push(doc);
+    issueByFolio.set(folio, doc);
+    return doc;
   }
 
-  function request(day: number, minute: number, w: WarehouseKey, lines: QtyLine[], user: string, note?: string, captured?: boolean): Requisition {
-    const r: Requisition = {
-      folio: nextFolio("RQ", w, 4),
-      warehouse: w,
+  function register(day: number, minute: number, site: SiteKey, folio: string, lines: QtyLine[], user: string, origin: "manual" | "import", captured?: boolean): Requirement {
+    const doc: Requirement = { folio, day, minute, user, captured, site, origin, lines: lines.map((l) => ({ ref: l.ref, qty: l.qty, supplied: 0 })), status: "registered" };
+    requirements.push(doc);
+    requirementByFolio.set(folio, doc);
+    return doc;
+  }
+
+  function authorizeRequirement(r: Requirement, stamp: Stamp) {
+    r.status = "authorized";
+    r.authorized = stamp;
+    authorize(r.folio, "requirement", "approved", stamp);
+  }
+
+  /**
+   * CEDIS surte y envía: saca las piezas por lote y deja la transferencia en tránsito.
+   * `requested` es lo pedido por referencia; `picks`, lo que se manda.
+   */
+  function supply(day: number, minute: number, dest: SiteKey, sources: DocumentRef[], requested: Map<string, number>, picks: PickLine[], user: string, reason?: string, captured?: boolean): Transfer | null {
+    const folio = nextFolio("TR");
+    const supplyFolio = nextFolio("SU");
+    const lines: LotLine[] = [];
+    const sent = new Map<string, number>();
+    for (const pick of picks)
+      for (const p of take(CEDIS, pick.ref, pick.qty, day, pick.lot)) {
+        lines.push({ ref: pick.ref, lot: p.lot, expiry: p.expiry, cost: p.cost, qty: p.qty });
+        sent.set(pick.ref, (sent.get(pick.ref) ?? 0) + p.qty);
+        transit.set(key(dest, pick.ref), (transit.get(key(dest, pick.ref)) ?? 0) + p.qty);
+        push({ day, minute, folio, type: "TRS", site: CEDIS, ref: pick.ref, lot: p.lot, expiry: p.expiry, qty: p.qty, cost: p.cost, user, source: supplyFolio, counterpart: dest, captured });
+      }
+    if (!lines.length) {
+      // Nada que mandar: los folios no se usan.
+      counters.TR--;
+      counters.SU--;
+      return null;
+    }
+    const short = [...requested].some(([ref, qty]) => (sent.get(ref) ?? 0) < qty);
+    const transfer: Transfer = { folio, day, minute, user, captured, origin: CEDIS, dest, kind: "supply", supply: supplyFolio, lines, status: "transit", arrivalDay: day + SITE_BY_KEY[dest].transitDays };
+    const doc: Supply = {
+      folio: supplyFolio,
       day,
       minute,
       user,
-      note,
-      lines: lines.map((l) => ({ sku: l.sku, qty: l.qty, supplied: 0 })),
-      status: "P",
       captured,
+      dest,
+      sources,
+      transfer: folio,
+      lines: [...requested].map(([ref, qty]) => ({ ref, requested: qty, supplied: sent.get(ref) ?? 0 })),
+      reason: short ? (reason ?? SHORT_REASON) : undefined,
     };
-    requisitions.push(r);
-    return r;
-  }
-
-  /** El central surte una requisición y la envía. */
-  function supply(day: number, minute: number, r: Requisition, lines: QtyLine[], user: string, captured?: boolean): Shipment {
-    const e: Shipment = {
-      folio: "EN-" + pad(++counters.EN, 5),
-      requisition: r.folio,
-      dest: r.warehouse,
-      day,
-      minute,
-      user,
-      lines: [],
-      status: "T",
-      arrivalDay: day + 1,
-      captured,
-    };
-    for (const l of lines) {
-      if (!(l.qty > 0)) continue;
-      let balance = total("CEN", l.sku);
-      const parts = take("CEN", l.sku, l.qty, day);
-      const got = parts.reduce((t, p) => t + p.qty, 0);
-      if (!got) continue;
-      for (const p of parts) {
-        balance -= p.qty;
-        push({ day, minute, folio: e.folio, type: "ENV", concept: "Envío a unidad", sku: l.sku, warehouse: "CEN", dest: r.warehouse, qty: p.qty, lot: p.lot, expiry: p.expiry, cost: p.cost, ref: r.folio, user, balance, captured });
-      }
-      e.lines.push({ sku: l.sku, qty: got, lots: parts });
-      const requestLine = r.lines.find((x) => x.sku === l.sku);
-      if (requestLine) requestLine.supplied += got;
-    }
-    r.status = r.lines.every((x) => x.supplied >= x.qty) ? "S" : "X";
-    r.shipment = e.folio;
-    r.suppliedDay = day;
-    r.suppliedMinute = minute;
-    r.suppliedBy = user;
-    if (e.lines.length) shipments.push(e);
-    else r.status = "X";
-    return e;
-  }
-
-  /** La unidad recibe un envío; lo que llega de menos queda como diferencia informativa. */
-  function receiveShipment(day: number, minute: number, e: Shipment, received: QtyLine[] | undefined, user: string, captured?: boolean) {
-    e.status = "R";
-    e.receivedDay = day;
-    e.receivedMinute = minute;
-    e.receivedBy = user;
-    const folio = nextFolio("RE", e.dest, 5);
-    e.receiptFolio = folio;
-    for (const l of e.lines) {
-      const x = received && received.find((y) => y.sku === l.sku);
-      const qty = Math.max(0, Math.min(l.qty, x ? x.qty : l.qty));
-      l.received = qty;
-      let rest = qty;
-      for (const p of l.lots) {
-        const t = Math.min(p.qty, rest);
-        if (t <= 0) break;
-        rest -= t;
-        put(e.dest, l.sku, p.lot, p.expiry, t, p.cost);
-        push({ day, minute, folio, type: "RCU", concept: "Recepción de envío", sku: l.sku, warehouse: e.dest, qty: t, lot: p.lot, expiry: p.expiry, cost: p.cost, ref: e.folio, user, captured });
-      }
-      if (qty < l.qty) {
-        const p = l.lots[l.lots.length - 1];
-        push({ day, minute, folio, type: "DIF", concept: "Diferencia en recepción", sku: l.sku, warehouse: e.dest, qty: l.qty - qty, lot: p.lot, expiry: p.expiry, cost: p.cost, ref: e.folio, user, captured });
-      }
-    }
-  }
-
-  /** Entrada al central por recepción de compra. */
-  function enterPurchase(day: number, minute: number, lines: { sku: string; qty: number; cost: number; lot: string; expiry: number }[], supplier: SupplierKey, po: string, user: string, captured?: boolean) {
-    const folio = "RC-" + pad(++counters.RC, 5);
-    for (const l of lines) {
-      put("CEN", l.sku, l.lot, l.expiry, l.qty, l.cost);
-      push({ day, minute, folio, type: "ENT", concept: "Recepción de compra", sku: l.sku, warehouse: "CEN", qty: l.qty, lot: l.lot, expiry: l.expiry, cost: l.cost, supplier, purchaseOrder: po, user, captured });
-    }
-  }
-
-  /** Ajuste: cantidad positiva entra; negativa sale (de un lote o por primero en caducar). */
-  function adjust(day: number, minute: number, w: WarehouseKey, lines: AdjustLine[], concept: string, user: string, note?: string, captured?: boolean, givenFolio?: string) {
-    const folio = givenFolio || "AJ-" + pad(++counters.AJ, 5);
-    for (const l of lines) {
-      if (l.qty > 0) {
-        const list = lotsOf(w, l.sku);
-        const last = list[list.length - 1];
-        const lot = last ? last.lot : newLot(day);
-        const expiry = last ? last.expiry : day + ITEM_BY_SKU[l.sku].shelfLifeMonths * 25;
-        const cost = last ? last.cost : ITEM_BY_SKU[l.sku].cost;
-        put(w, l.sku, lot, expiry, l.qty, cost);
-        push({ day, minute, folio, type: "AJE", concept, sku: l.sku, warehouse: w, qty: l.qty, lot, expiry, cost, user, note, captured });
-      } else if (l.lot) {
-        const list = lotsOf(w, l.sku);
-        const x = list.find((y) => y.lot === l.lot);
-        if (!x) continue;
-        const qty = Math.min(x.qty, -l.qty);
-        x.qty -= qty;
-        lots.set(key(w, l.sku), list.filter((y) => y.qty > 0));
-        push({ day, minute, folio, type: "AJS", concept, sku: l.sku, warehouse: w, qty, lot: x.lot, expiry: x.expiry, cost: x.cost, user, note, captured });
+    transfers.push(transfer);
+    transferByFolio.set(folio, transfer);
+    supplies.push(doc);
+    supplyByFolio.set(supplyFolio, doc);
+    for (const source of sources) {
+      if (source.type === "requirement") {
+        const r = requirementByFolio.get(source.folio)!;
+        for (const l of r.lines) l.supplied = sent.get(l.ref) ?? 0;
+        r.status = "transit";
+        r.partial = short || undefined;
+        r.supply = supplyFolio;
+        r.transfer = folio;
       } else {
-        let balance = total(w, l.sku);
-        for (const p of take(w, l.sku, -l.qty, -1e9)) {
-          balance -= p.qty;
-          push({ day, minute, folio, type: "AJS", concept, sku: l.sku, warehouse: w, qty: p.qty, lot: p.lot, expiry: p.expiry, cost: p.cost, user, note, balance, captured });
-        }
+        const i = issueByFolio.get(source.folio)!;
+        i.status = "transit";
+        i.transfer = folio;
+      }
+    }
+    return transfer;
+  }
+
+  /** Traspaso directo entre sedes, sin surtido de CEDIS. */
+  function directTransfer(day: number, minute: number, origin: SiteKey, dest: SiteKey, picks: QtyLine[], user: string): Transfer | null {
+    const folio = nextFolio("TR");
+    const lines: LotLine[] = [];
+    for (const pick of picks)
+      for (const p of take(origin, pick.ref, pick.qty, day)) {
+        lines.push({ ref: pick.ref, lot: p.lot, expiry: p.expiry, cost: p.cost, qty: p.qty });
+        transit.set(key(dest, pick.ref), (transit.get(key(dest, pick.ref)) ?? 0) + p.qty);
+        push({ day, minute, folio, type: "TRS", site: origin, ref: pick.ref, lot: p.lot, expiry: p.expiry, qty: p.qty, cost: p.cost, user, counterpart: dest });
+      }
+    if (!lines.length) {
+      counters.TR--;
+      return null;
+    }
+    const transfer: Transfer = { folio, day, minute, user, origin, dest, kind: "direct", lines, status: "transit", arrivalDay: day + 1 };
+    transfers.push(transfer);
+    transferByFolio.set(folio, transfer);
+    return transfer;
+  }
+
+  /** La sede confirma por lote. Lo que no llegó queda como diferencia por aclarar. */
+  function receive(day: number, minute: number, t: Transfer, received: Map<string, number> | undefined, user: string, captured?: boolean) {
+    const folio = siteFolio("RE", t.dest);
+    const missing: LotLine[] = [];
+    for (const l of t.lines) {
+      const qty = Math.max(0, Math.min(l.qty, received?.get(key(l.ref, l.lot)) ?? l.qty));
+      l.received = qty;
+      const k = key(t.dest, l.ref);
+      transit.set(k, (transit.get(k) ?? 0) - l.qty);
+      if (qty > 0) {
+        put(t.dest, l.ref, l.lot, l.expiry, qty, l.cost);
+        push({ day, minute, folio, type: "REC", site: t.dest, ref: l.ref, lot: l.lot, expiry: l.expiry, qty, cost: l.cost, user, source: t.folio, counterpart: t.origin, captured });
+      }
+      if (qty < l.qty) missing.push({ ref: l.ref, lot: l.lot, expiry: l.expiry, cost: l.cost, qty: l.qty - qty });
+    }
+    const reception: SimState["receptions"][number] = { folio, day, minute, user, captured, site: t.dest, transfer: t.folio };
+    receptions.push(reception);
+    t.reception = folio;
+    t.status = missing.length ? "difference" : "received";
+    if (missing.length) {
+      const difference: Difference = { folio: nextFolio("DF", 4), day, minute, user, captured, site: t.dest, transfer: t.folio, reception: folio, lines: missing, status: "open" };
+      differences.push(difference);
+      reception.difference = difference.folio;
+    }
+    for (const source of t.supply ? supplyByFolio.get(t.supply)!.sources : []) {
+      if (source.type === "requirement") {
+        const r = requirementByFolio.get(source.folio)!;
+        // Se cierra solo al recibir completo; con diferencia, cuando se aclara.
+        r.status = missing.length ? "received" : "closed";
+        if (!missing.length) r.closedDay = day;
+      } else issueByFolio.get(source.folio)!.status = "replenished";
+    }
+    return reception;
+  }
+
+  function requestAdjustment(day: number, minute: number, kind: AdjustmentKind, site: SiteKey, source: string, lines: AdjustmentLine[], reason: string, user: string): Adjustment {
+    const doc: Adjustment = { folio: nextFolio("AJ"), day, minute, user, kind, site, warehouse: mainWarehouse(site), source, lines, reason, status: "pending" };
+    adjustments.push(doc);
+    return doc;
+  }
+
+  /** Decide una solicitud de ajuste. Solo al aprobarse cambia la existencia. */
+  function decideAdjustment(a: Adjustment, approved: boolean, stamp: Stamp) {
+    a.status = approved ? "approved" : "rejected";
+    a.decided = stamp;
+    authorize(a.folio, "adjustment", approved ? "approved" : "rejected", stamp);
+    if (!approved) return;
+    for (const l of a.lines) {
+      if (l.delta > 0) {
+        put(a.site, l.ref, l.lot, l.expiry, l.delta, l.cost);
+        push({ day: stamp.day, minute: stamp.minute, folio: a.folio, type: "AJE", site: a.site, ref: l.ref, lot: l.lot, expiry: l.expiry, qty: l.delta, cost: l.cost, user: a.user, source: a.source });
+      } else {
+        const x = lotsOf(a.site, l.ref).find((s) => s.lot === l.lot);
+        const qty = Math.min(-l.delta, x?.qty ?? 0);
+        if (!x || qty <= 0) continue;
+        x.qty -= qty;
+        prune(a.site, l.ref);
+        push({ day: stamp.day, minute: stamp.minute, folio: a.folio, type: a.kind === "writeoff" ? "BAJ" : "AJS", site: a.site, ref: l.ref, lot: l.lot, expiry: l.expiry, qty, cost: l.cost, user: a.user, source: a.source });
       }
     }
   }
 
-  function count(day: number, minute: number, w: WarehouseKey, lines: QtyLine[], user: string, captured?: boolean) {
-    const folio = nextFolio("CF", w, 4);
-    const adjustments: AdjustLine[] = [];
-    let value = 0;
-    for (const l of lines) {
-      const diff = l.qty - total(w, l.sku);
-      if (diff) {
-        adjustments.push({ sku: l.sku, qty: diff });
-        value += Math.abs(diff) * ITEM_BY_SKU[l.sku].cost;
-      }
+  function resolveDifference(d: Difference, found: boolean, stamp: Stamp) {
+    d.status = "resolved";
+    d.resolution = found ? "found" : "loss";
+    d.resolved = stamp;
+    if (found) {
+      const origin = transferByFolio.get(d.transfer)!.origin;
+      const a = requestAdjustment(stamp.day, stamp.minute, "difference", origin, d.folio, d.lines.map((l) => ({ ref: l.ref, lot: l.lot, expiry: l.expiry, cost: l.cost, delta: l.qty })), "Faltante localizado en el origen", SITE_BY_KEY[origin].storekeeper);
+      decideAdjustment(a, true, { day: stamp.day, minute: stamp.minute + 25, user: MANAGER_USER });
+      d.adjustment = a.folio;
     }
-    if (adjustments.length) adjust(day, minute, w, adjustments, "Conteo físico", user, "", captured, folio);
-    counts.push({ folio, warehouse: w, day, minute, user, counted: lines.length, differences: adjustments.length, value, captured });
+    const t = transferByFolio.get(d.transfer)!;
+    t.status = "received";
+    for (const source of t.supply ? supplyByFolio.get(t.supply)!.sources : [])
+      if (source.type === "requirement") {
+        const r = requirementByFolio.get(source.folio)!;
+        r.status = "closed";
+        r.closedDay = stamp.day;
+      }
   }
 
-  function order(day: number, minute: number, supplier: SupplierKey, lines: { sku: string; qty: number; cost?: number }[], user: string, captured?: boolean): PurchaseOrder {
-    const o: PurchaseOrder = {
-      folio: "OC-2026-" + pad(++counters.OC, 4),
-      day,
-      minute,
-      supplier,
-      etaDay: day + SUPPLIER_BY_KEY[supplier].leadTime,
-      lines: lines.map((l) => ({ sku: l.sku, qty: l.qty, cost: l.cost ?? ITEM_BY_SKU[l.sku].cost })),
-      status: "T",
-      user,
-      captured,
+  // ---------- Qué maneja cada sede ----------
+
+  const frozen = new Set<string>();
+  const scenarioRefs = SCENARIO_LOTS.map((s) => {
+    const item = ITEMS.filter((i) => i.family === s.family && !frozen.has(i.ref)).reduce((low, i) => (i.weight < low.weight ? i : low));
+    frozen.add(item.ref);
+    return item;
+  });
+  const active = ITEMS.filter((i) => !frozen.has(i.ref));
+  const maxWeight = Math.max(...active.map((i) => i.weight));
+  /** Artículos que maneja cada sede, por familia, para elegir qué se usa en un procedimiento. */
+  const assortment = {} as Record<SiteKey, Record<FamilyKey, Item[]>>;
+  for (const s of SITES) {
+    const carried = s.kind === "cedis" ? active : active.filter((i) => R() < s.range + (i.weight / maxWeight - 0.35) * 0.5);
+    const weightSum = carried.reduce((t, i) => t + i.weight, 0);
+    assortment[s.key] = Object.fromEntries(FAMILIES.map((f) => [f.key, [] as Item[]])) as Record<FamilyKey, Item[]>;
+    for (const item of carried) {
+      par.set(key(s.key, item.ref), Math.max(1, Math.round((s.pieces * item.weight) / weightSum)));
+      assortment[s.key][item.family].push(item);
+    }
+  }
+
+  // ---------- Día 0: carga inicial de cada sede, ya autorizada ----------
+
+  /** Lotes con que arranca cada artículo en la red; las sedes comparten lotes porque los surte CEDIS. */
+  const pools = new Map<string, Lot[]>();
+  for (const item of active) {
+    const pool: Lot[] = [];
+    // Ningún lote aleatorio vence en los 30 días siguientes a la fecha de trabajo; unos pocos, entre 31 y 90.
+    for (let i = 0; i < 4; i++) pool.push(newLot(item.ref, T + (R() < 0.025 ? randInt(34, 90) : 100 + Math.floor(R() * 800)), priceOf(item), 0));
+    pools.set(item.ref, pool);
+  }
+  for (const s of SITES) {
+    const folio = nextFolio("CI", 4);
+    let rows = 0;
+    let pieces = 0;
+    const enter = (ref: string, lot: Lot, qty: number) => {
+      put(s.key, ref, lot.lot, lot.expiry, qty, lot.cost);
+      lot.entered += qty;
+      rows++;
+      pieces += qty;
+      push({ day: 0, minute: 480, folio, type: "INI", site: s.key, ref, lot: lot.lot, expiry: lot.expiry, qty, cost: lot.cost, user: s.storekeeper });
     };
-    purchaseOrders.push(o);
-    return o;
+    for (const family of FAMILIES)
+      for (const item of assortment[s.key][family.key]) {
+        const qty = par.get(key(s.key, item.ref))!;
+        const pool = pools.get(item.ref)!;
+        const parts = qty >= 12 ? 3 : qty >= 4 ? 2 : 1;
+        const first = randInt(0, pool.length - 1);
+        for (let i = 0; i < parts; i++) {
+          const share = i === parts - 1 ? qty - Math.floor(qty / parts) * (parts - 1) : Math.floor(qty / parts);
+          enter(item.ref, pool[(first + i) % pool.length], share);
+        }
+      }
+    SCENARIO_LOTS.forEach((scripted, i) => {
+      if (scripted.site !== s.key) return;
+      const item = scenarioRefs[i];
+      enter(item.ref, newLot(item.ref, T + scripted.daysLeft, priceOf(item), 0), scripted.qty);
+    });
+    const decided: Stamp = { day: 0, minute: 615 + initialLoads.length * 7, user: MANAGER_USER };
+    initialLoads.push({
+      folio,
+      day: 0,
+      minute: 480,
+      user: s.storekeeper,
+      site: s.key,
+      file: `inventario-inicial-${s.shortName.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "")}.xlsx`,
+      countDay: -2,
+      responsible: s.storekeeper,
+      method: "Conteo físico conciliado contra saldos de ALPHA",
+      inserted: rows,
+      updated: 0,
+      rejected: 0,
+      pieces,
+      status: "authorized",
+      decided,
+    });
+    authorize(folio, "initial-load", "approved", decided);
   }
 
-  function receiveOrder(day: number, minute: number, o: PurchaseOrder, orderLots: { lot: string; expiry: number }[], user: string, captured?: boolean) {
-    o.status = "R";
-    o.receivedDay = day;
-    enterPurchase(
-      day,
-      minute,
-      o.lines.map((l, i) => ({ sku: l.sku, qty: l.qty, cost: l.cost, lot: orderLots[i].lot, expiry: orderLots[i].expiry })),
-      o.supplier,
-      o.folio,
-      user,
-      captured,
-    );
-  }
+  // ---------- Historia ----------
 
-  // --- inventario inicial (lunes 14 sep 2026) ---
-  for (const w of WAREHOUSES) {
-    const folio = "II-" + pad(++counters.II, 4);
-    for (const item of ITEMS) {
-      const network = UNITS.reduce((t, u) => t + expectedDailyUse(u, item), 0);
-      const qty = w.kind === "central" ? Math.round(network * rnd(24, 34)) : Math.round(expectedDailyUse(w, item) * rnd(9, 16));
-      if (qty <= 0) continue;
-      const oldQty = Math.round(qty * 0.35);
-      const newQty = qty - oldQty;
-      const oldExpiry = item.shelfLifeMonths <= 18 ? randInt(40, 150) : randInt(150, 520);
-      const newExpiry = Math.max(oldExpiry + 60, Math.round(item.shelfLifeMonths * 30 * rnd(0.55, 0.85)));
-      const batches: [number, number, number][] = [
-        [oldQty, oldExpiry, randInt(150, 300)],
-        [newQty, newExpiry, randInt(20, 90)],
-      ];
-      for (const [batchQty, expiry, daysBack] of batches) {
-        if (batchQty <= 0) continue;
-        const lot = lotPrefix(-daysBack) + pad(randInt(1000, 9999), 4);
-        const cost = +(item.cost * rnd(0.96, 1.03)).toFixed(2);
-        put(w.key, item.sku, lot, expiry, batchQty, cost);
-        push({ day: 0, minute: 420, folio, type: "INI", concept: "Inventario inicial", sku: item.sku, warehouse: w.key, qty: batchQty, lot, expiry, cost, user: w.manager });
+  /** Elige un artículo de la familia que la sede tenga vigente, según qué tan seguido se usa. */
+  const pickItem = (s: SiteKey, family: FamilyKey, day: number): Item | null => {
+    const list = assortment[s][family];
+    const sum = list.reduce((t, i) => t + i.weight, 0);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      let x = R() * sum;
+      for (const item of list) {
+        x -= item.weight;
+        if (x <= 0) {
+          if (usable(s, item.ref, day) > 0) return item;
+          break;
+        }
       }
     }
-  }
-  // lotes con sobreinventario: compras locales de más que terminan por caducar
-  const overstock: [WarehouseKey, string, number, number][] = [
-    ["PTE", "DES-003", 14, 86],
-    ["SUR", "LAB-002", 30, 107],
-    ["ORI", "LAB-003", 16, 112],
-    ["CEN", "DES-004", 60, 131],
-  ];
-  for (const [w, sku, qty, expiry] of overstock) {
-    const lot = lotPrefix(-randInt(200, 320)) + pad(randInt(1000, 9999), 4);
-    const cost = ITEM_BY_SKU[sku].cost;
-    put(w, sku, lot, expiry, qty, cost);
-    push({ day: 0, minute: 420, folio: "II-" + pad(WAREHOUSES.findIndex((s) => s.key === w) + 1, 4), type: "INI", concept: "Inventario inicial", sku, warehouse: w, qty, lot, expiry, cost, user: WAREHOUSE_BY_KEY[w].manager });
-  }
+    return null;
+  };
 
-  // --- simulación día por día ---
-  const central = WAREHOUSE_BY_KEY.CEN;
-  /** Consumo acumulado pendiente de entregar, por `unidad|área|clave`. */
-  const backlog = new Map<string, number>();
-  for (const u of UNITS)
-    for (const a of u.areas)
-      for (const item of ITEMS) {
-        const weight = item.weights[a];
-        if (weight) backlog.set(u.key + "|" + a + "|" + item.sku, item.rate * u.factor * weight * averageDayFactor(a) * rnd(0, 2.5));
+  /** Material de un procedimiento: introductor, guías y catéteres; balones y stents si hay intervención. */
+  const procedurePicks = (s: SiteKey, day: number): QtyLine[] => {
+    const intervention = R() < 0.6;
+    const plan: [FamilyKey, number][] = [
+      ["INT", 1],
+      ["GUI", intervention && R() < 0.65 ? 2 : 1],
+      ["CAT", (R() < 0.55 ? 2 : 1) + (intervention ? 1 : 0)],
+      ["BAL", intervention ? randInt(1, 2) : 0],
+      ["STE", intervention ? randInt(1, 2) : 0],
+    ];
+    const picks = new Map<string, number>();
+    for (const [family, n] of plan)
+      for (let i = 0; i < n; i++) {
+        const item = pickItem(s, family, day);
+        if (item && usable(s, item.ref, day) > (picks.get(item.ref) ?? 0)) picks.set(item.ref, (picks.get(item.ref) ?? 0) + 1);
       }
+    return [...picks].map(([ref, qty]) => ({ ref, qty }));
+  };
 
-  for (let d = 0; d <= TODAY; d++) {
-    const w = weekday(d);
+  const procedureFolio = (s: SiteKey) => siteFolio("HD", s, 5);
 
-    // llegan las compras
+  /** Lo que le falta a la sede para volver a su existencia objetivo. */
+  const deficits = (s: SiteKey, threshold: number, limit: number): QtyLine[] => {
+    const rows: (QtyLine & { ratio: number })[] = [];
+    for (const family of FAMILIES)
+      for (const item of assortment[s][family.key]) {
+        const target = par.get(key(s, item.ref))!;
+        const missing = target - total(s, item.ref) - inTransit(item.ref, s);
+        if (missing >= Math.max(1, Math.ceil(target * threshold))) rows.push({ ref: item.ref, qty: missing, ratio: missing / target });
+      }
+    return rows
+      .sort((x, y) => y.ratio - x.ratio || (x.ref < y.ref ? -1 : 1))
+      .slice(0, limit)
+      .map(({ ref, qty }) => ({ ref, qty }));
+  };
+
+  /** Surte desde CEDIS lo que alcance de cada renglón pedido. */
+  const supplyFromCedis = (day: number, minute: number, dest: SiteKey, sources: DocumentRef[], lines: QtyLine[]) => {
+    const requested = new Map<string, number>();
+    for (const l of lines) requested.set(l.ref, (requested.get(l.ref) ?? 0) + l.qty);
+    const picks = [...requested].map(([ref, qty]) => ({ ref, qty: Math.min(qty, usable(CEDIS, ref, day)) })).filter((p) => p.qty > 0);
+    return supply(day, minute, dest, sources, requested, picks, SITE_BY_KEY[CEDIS].storekeeper);
+  };
+
+  const countSite = (day: number, minute: number, s: SiteKey, scope: Count["scope"], differenceCount: number): Count => {
+    const rows: CountLine[] = [];
+    const families = scope === "total" ? FAMILIES.map((f) => f.key) : [scope];
+    for (const family of families)
+      for (const item of assortment[s][family])
+        for (const l of lotsOf(s, item.ref)) rows.push({ ref: item.ref, lot: l.lot, expiry: l.expiry, system: l.qty, counted: l.qty, cost: l.cost });
+    const found: CountLine[] = [];
+    for (let i = 0; i < differenceCount && rows.length; i++) {
+      const row = rows[randInt(0, rows.length - 1)];
+      if (found.includes(row)) continue;
+      row.counted = row.system + (R() < 0.7 ? -1 : 1);
+      found.push(row);
+    }
+    const doc: Count = { folio: siteFolio("CF", s), day, minute, user: SITE_BY_KEY[s].storekeeper, site: s, warehouse: mainWarehouse(s), scope, counted: rows.length, differences: found };
+    if (found.length)
+      doc.adjustment = requestAdjustment(day, minute + 20, "count", s, doc.folio, found.map((l) => ({ ref: l.ref, lot: l.lot, expiry: l.expiry, cost: l.cost, delta: l.counted - l.system })), "Diferencia de conteo cíclico", doc.user).folio;
+    counts.push(doc);
+    return doc;
+  };
+
+  /** Requerimiento de Durango cuya recepción queda con una diferencia sin aclarar (escenario). */
+  let scenarioDifference: string | undefined;
+  const countRotation: Partial<Record<SiteKey, number>> = {};
+
+  for (let d = 0; d < T; d++) {
+    const wd = weekday(d);
+
+    // 1. Llegan compras a CEDIS: cada renglón entra con lote, caducidad y costo.
     for (const o of purchaseOrders)
-      if (o.status === "T" && o.arrivalDay === d) {
-        const minute = randMinute(10, 13);
-        const orderLots = o.lines.map((l) => {
-          const lot = newLot(d);
-          const months = ITEM_BY_SKU[l.sku].shelfLifeMonths;
-          const expiry = months <= 24 && d >= 55 && R() < 0.45 ? d + randInt(55, 100) : d + Math.round(months * 30 * rnd(0.75, 0.95));
-          return { lot, expiry };
-        });
-        receiveOrder(d, minute, o, orderLots, central.manager);
+      if (o.status === "transit" && o.etaDay === d) {
+        const folio = nextFolio("EC");
+        const minute = randMinute(9, 12);
+        for (const l of o.lines) {
+          const lot = newLot(l.ref, d + randInt(300, 1000), l.cost, d);
+          lot.entered += l.qty;
+          put(CEDIS, l.ref, lot.lot, lot.expiry, l.qty, l.cost);
+          onOrder.set(l.ref, (onOrder.get(l.ref) ?? 0) - l.qty);
+          push({ day: d, minute, folio, type: "ENT", site: CEDIS, ref: l.ref, lot: lot.lot, expiry: lot.expiry, qty: l.qty, cost: l.cost, user: SITE_BY_KEY[CEDIS].storekeeper, source: o.folio });
+        }
+        o.status = "received";
+        o.receivedDay = d;
+        o.receipt = folio;
+        purchaseRequisitions.find((r) => r.folio === o.requisition)!.status = "received";
       }
 
-    // llegan los envíos a las unidades
-    for (const e of shipments)
-      if (e.status === "T" && e.arrivalDay === d) {
-        const minute = randMinute(8, 10);
-        const received = e.lines.map((l) => ({ sku: l.sku, qty: l.qty > 3 && R() < 0.025 ? l.qty - randInt(1, 2) : l.qty }));
-        receiveShipment(d, minute, e, received, WAREHOUSE_BY_KEY[e.dest].manager);
+    // 2. Las sedes reciben las transferencias que llegan hoy.
+    for (const t of transfers)
+      if (t.status === "transit" && t.arrivalDay === d) {
+        let received: Map<string, number> | undefined;
+        const source = t.supply ? supplyByFolio.get(t.supply)!.sources[0] : undefined;
+        const forced = !!scenarioDifference && source?.folio === scenarioDifference;
+        // De vez en cuando llega una pieza de menos; solo lejos de la fecha de trabajo, para que alcance a aclararse.
+        if (forced || (t.kind === "supply" && d <= T - 5 && R() < 0.05)) {
+          const line = t.lines[forced ? 0 : randInt(0, t.lines.length - 1)];
+          received = new Map([[key(line.ref, line.lot), line.qty - 1]]);
+        }
+        receive(d, randMinute(10, 15), t, received, SITE_BY_KEY[t.dest].storekeeper);
       }
 
-    if (w === 1) {
-      // bajas de lotes vencidos
-      for (const a of WAREHOUSES)
-        for (const item of ITEMS) {
-          const expired = lotsOf(a.key, item.sku).filter((l) => l.expiry < d);
-          if (expired.length)
-            adjust(d, randMinute(8, 9), a.key, expired.map((l) => ({ sku: item.sku, qty: -l.qty, lot: l.lot })), "Baja por caducidad", a.manager);
-        }
-      // compras de la red, por proveedor
-      const bySupplier = new Map<SupplierKey, { sku: string; qty: number; cost: number }[]>();
-      for (const item of ITEMS) {
-        const use = networkDailyUse(item.sku, d);
-        const position = WAREHOUSES.reduce((t, a) => t + usable(a.key, item.sku, d), 0) + inTransit(item.sku) + onOrder(item.sku);
-        const leadTime = SUPPLIER_BY_KEY[item.supplier].leadTime;
-        const reorderPoint = Math.ceil(use * (leadTime + safetyDays));
-        const max = reorderPoint + Math.ceil(use * 21);
-        if (use > 0 && position <= reorderPoint) {
-          let list = bySupplier.get(item.supplier);
-          if (!list) {
-            list = [];
-            bySupplier.set(item.supplier, list);
-          }
-          list.push({ sku: item.sku, qty: Math.ceil((max - position) / item.pack) * item.pack, cost: +(item.cost * rnd(0.97, 1.04)).toFixed(2) });
+    // 3. Se aclaran las diferencias de hace dos días (menos la del escenario).
+    for (const x of differences)
+      if (x.status === "open" && x.day === d - 2) {
+        const t = transferByFolio.get(x.transfer)!;
+        if (t.supply && supplyByFolio.get(t.supply)!.sources[0].folio === scenarioDifference) continue;
+        resolveDifference(x, R() < 0.7, { day: d, minute: randMinute(11, 16), user: SITE_BY_KEY[CEDIS].storekeeper });
+      }
+
+    // 4. Gerencia autoriza lo de ayer: requerimientos y ajustes.
+    for (const r of requirements) if (r.status === "registered" && r.day < d) authorizeRequirement(r, { day: d, minute: randMinute(8, 10), user: MANAGER_USER });
+    for (const a of adjustments) if (a.status === "pending" && a.day < d) decideAdjustment(a, R() >= 0.08, { day: d, minute: randMinute(9, 12), user: MANAGER_USER });
+
+    // 5. CEDIS surte lo autorizado antes de hoy y repone las remisiones de los días anteriores.
+    for (const r of requirements)
+      if (r.status === "authorized" && r.authorized!.day < d) {
+        const t = supplyFromCedis(d, randMinute(11, 14), r.site, [{ type: "requirement", folio: r.folio }], r.lines);
+        if (!t) {
+          r.status = "closed";
+          r.partial = true;
+          r.closedDay = d;
         }
       }
-      const minute = randMinute(11, 13);
-      for (const [supplier, lines] of bySupplier) {
-        const o = order(d, minute, supplier, lines, PURCHASING_USER);
-        o.arrivalDay = o.etaDay + randInt(-1, 2);
-        if (supplier === "P03" && d >= 49 && d < 56) o.arrivalDay += 7;
-      }
+    for (const s of BRANCHES) {
+      if (s.flow !== "remission") continue;
+      const pending = issues.filter((i) => i.site === s.key && i.status === "pending" && i.day < d);
+      if (!pending.length) continue;
+      const t = supplyFromCedis(d, randMinute(8, 10), s.key, pending.map((i) => ({ type: "issue" as const, folio: i.folio })), pending.flatMap((i) => i.lines));
+      if (!t) for (const i of pending) i.status = "replenished";
     }
 
-    // el central surte las requisiciones de días anteriores (lunes a sábado)
-    if (w !== 0)
-      for (const r of requisitions)
-        if (r.status === "P" && r.day < d)
-          supply(d, randMinute(9, 12), r, r.lines.map((l) => ({ sku: l.sku, qty: l.qty })), central.manager);
-
-    // consumo de las áreas
-    for (const u of UNITS)
-      for (const a of u.areas) {
-        const f = AREA_BY_KEY[a].dayFactor[w];
-        if (!f) continue;
-        for (const item of ITEMS) {
-          const weight = item.weights[a];
-          if (!weight) continue;
-          const season = item.seasonal ? 1 + 0.9 * Math.max(0, (d - 45) / 44) : 1;
-          const k = u.key + "|" + a + "|" + item.sku;
-          backlog.set(k, (backlog.get(k) || 0) + item.rate * u.factor * weight * f * season * rnd(0.55, 1.45));
+    // 6. Procedimientos del día en cada sede. Los tres días previos a la fecha de trabajo quedan libres.
+    if (d <= T - 3 && wd !== 0)
+      for (const s of BRANCHES) {
+        const n = Math.floor(s.procedures * (wd === 6 ? 0.3 : 1) + R());
+        for (let i = 0; i < n; i++) {
+          const picks = procedurePicks(s.key, d);
+          if (picks.length) issue(d, randMinute(8, 19), s.key, s.flow === "remission", procedureFolio(s.key), picks, R() < 0.4 ? s.clerk : s.storekeeper);
         }
       }
 
-    // vales de entrega a las áreas
-    for (const u of UNITS)
-      for (const a of u.areas) {
-        if (!AREA_BY_KEY[a].voucherDays.includes(w)) continue;
+    // 7. Requerimiento semanal de las sedes de transferencia, generado en ALPHA.
+    if (d >= 3 && d <= T - 6)
+      for (const s of BRANCHES) {
+        if (s.flow !== "transfer" || wd !== s.requestDay) continue;
+        const lines = deficits(s.key, 0.25, 45);
+        if (!lines.length) continue;
+        const r = register(d, randMinute(9, 13), s.key, erpFolio("RQ"), lines, R() < 0.5 ? s.clerk : s.storekeeper, R() < 0.3 ? "import" : "manual");
+        if (s.key === "DUR" && d >= T - 12) scenarioDifference = r.folio;
+      }
+
+    // 8. Conteo cíclico mensual, el día siguiente al corte de cada sede.
+    if (d >= 7 && d <= T - 4)
+      for (const s of SITES) {
+        if (monthDay(d - 1) !== s.cutoffDay) continue;
+        // El conteo de Pachuca de este mes es el del escenario.
+        if (s.key === "PAC" && d > T - 20) continue;
+        const big = s.key === CEDIS || s.key === "LEO";
+        const turn = countRotation[s.key] ?? 0;
+        countRotation[s.key] = turn + 1;
+        countSite(d, randMinute(15, 18), s.key, big ? FAMILIES[turn % FAMILIES.length].key : "total", randInt(0, 3));
+      }
+
+    // 9. Compras (etapa 2): los lunes CEDIS pide lo que bajó; al día siguiente Compras emite la orden en ALPHA.
+    for (const r of purchaseRequisitions)
+      if (r.status === "open" && r.day < d) {
+        const order: PurchaseOrder = {
+          folio: erpFolio("OC"),
+          day: d,
+          minute: randMinute(10, 13),
+          user: PURCHASING_USER,
+          supplier: r.supplier,
+          requisition: r.folio,
+          lines: r.lines.map((l) => ({ ...l, cost: priceOf(ITEM_BY_REF[l.ref]) })),
+          status: "transit",
+          etaDay: d + randInt(4, 8),
+        };
+        purchaseOrders.push(order);
+        r.status = "ordered";
+        r.order = order.folio;
+      }
+    if (wd === 1)
+      for (const supplier of SUPPLIERS) {
         const lines: QtyLine[] = [];
-        for (const item of ITEMS) {
-          const k = u.key + "|" + a + "|" + item.sku;
-          const x = backlog.get(k) || 0;
-          if (x >= 1) {
-            const qty = Math.floor(x);
-            backlog.set(k, x - qty);
-            lines.push({ sku: item.sku, qty });
-          }
+        for (const item of active) {
+          if (item.supplier !== supplier.key) continue;
+          const target = par.get(key(CEDIS, item.ref))!;
+          const have = total(CEDIS, item.ref) + (onOrder.get(item.ref) ?? 0);
+          if (have < target * 0.75) lines.push({ ref: item.ref, qty: target - have });
         }
-        if (lines.length) deliver(d, randMinute(8, 18), u.key, a, lines, u.manager);
+        if (!lines.length) continue;
+        for (const l of lines) onOrder.set(l.ref, (onOrder.get(l.ref) ?? 0) + l.qty);
+        purchaseRequisitions.push({ folio: nextFolio("RC", 4), day: d, minute: randMinute(9, 11), user: SITE_BY_KEY[CEDIS].storekeeper, supplier: supplier.key, lines, status: "open" });
       }
 
-    // requisiciones de las unidades al central
-    for (const u of UNITS) {
-      if (!u.requestDays.includes(w)) continue;
-      const lines: QtyLine[] = [];
-      for (const item of ITEMS) {
-        const use = dailyUse(u.key, item.sku, d + 1);
-        if (use <= 0) continue;
-        const position = usable(u.key, item.sku, d) + inTransit(item.sku, u.key) + requested(item.sku, u.key);
-        const reorderPoint = Math.ceil(use * 4);
-        const max = Math.ceil(use * 12);
-        if (position <= reorderPoint && max - position >= 1) lines.push({ sku: item.sku, qty: max - position });
-      }
-      if (lines.length) request(d, randMinute(15, 18), u.key, lines, u.manager);
+    // 10. Tres traspasos directos entre sedes a lo largo de la historia.
+    const direct = ([[T - 61, "LEO", "PAC"], [T - 38, "LEO", "TLA"], [T - 17, "PAC", "DUR"]] as [number, SiteKey, SiteKey][]).find(([day]) => day === d);
+    if (direct) {
+      const [, origin, dest] = direct;
+      const picks = FAMILIES.flatMap((f) => assortment[dest][f.key].filter((i) => total(origin, i.ref) >= 6).slice(0, 1)).map((i) => ({ ref: i.ref, qty: 2 }));
+      directTransfer(d, randMinute(12, 15), origin, dest, picks, SITE_BY_KEY[origin].storekeeper);
     }
-
-    // conteo físico a fin de mes
-    if (isoDate(d + 1).slice(8) === "01")
-      for (const a of WAREHOUSES) {
-        const lines: QtyLine[] = [];
-        for (let j = 0; j < 5; j++) {
-          const item = ITEMS[randInt(0, ITEMS.length - 1)];
-          const t = total(a.key, item.sku);
-          if (t < 4 || lines.some((l) => l.sku === item.sku)) continue;
-          lines.push({ sku: item.sku, qty: t + (j < 3 ? [-3, -2, -1, -1, -1, 1, 2][randInt(0, 6)] : 0) });
-        }
-        if (lines.length) count(d, randMinute(18, 20), a.key, lines, a.manager);
-      }
   }
+
+  // ---------- Escenario de la fecha de trabajo ----------
+
+  const requestOf = (s: SiteKey, limit: number): QtyLine[] => {
+    const lines = deficits(s, 0, limit);
+    // Si la sede está completa, pide de lo que más usa.
+    return lines.length >= 3 ? lines : FAMILIES.map((f) => ({ ref: assortment[s][f.key][0].ref, qty: 2 }));
+  };
+
+  // León: requerimiento ya surtido, en tránsito (lo recibirá en el recorrido).
+  const leon = register(T - 4, 620, "LEO", erpFolio("RQ"), requestOf("LEO", 14), SITE_BY_KEY.LEO.clerk, "manual");
+  authorizeRequirement(leon, { day: T - 3, minute: 545, user: MANAGER_USER });
+  supplyFromCedis(T - 2, 800, "LEO", [{ type: "requirement", folio: leon.folio }], leon.lines);
+
+  // Conteo cíclico de Pachuca con ajustes por autorizar.
+  const pachucaCount = countSite(T - 2, 990, "PAC", "total", 3);
+  if (!pachucaCount.differences.length) throw new Error("El conteo del escenario no generó diferencias");
+
+  // Pachuca: registrado el sábado y autorizado hoy, por surtir. Tlaxcala y Durango: por autorizar.
+  const pachuca = register(T - 2, 690, "PAC", erpFolio("RQ"), requestOf("PAC", 10), SITE_BY_KEY.PAC.storekeeper, "manual");
+  register(T - 2, 730, "TLA", erpFolio("RQ"), requestOf("TLA", 9), SITE_BY_KEY.TLA.clerk, "import");
+  authorizeRequirement(pachuca, { day: T, minute: 465, user: MANAGER_USER });
+  register(T, 485, "DUR", erpFolio("RQ"), requestOf("DUR", 8), SITE_BY_KEY.DUR.storekeeper, "manual");
+
+  // Marina: remisión de ayer, con la reposición ya en tránsito. Satélite: remisión de hoy, pendiente de reposición.
+  const marina = issue(T - 1, 1090, "MAR", true, procedureFolio("MAR"), procedurePicks("MAR", T - 1), SITE_BY_KEY.MAR.storekeeper);
+  if (marina) supplyFromCedis(T, 455, "MAR", [{ type: "issue", folio: marina.folio }], marina.lines);
+  issue(T, 470, "SAT", true, procedureFolio("SAT"), procedurePicks("SAT", T), SITE_BY_KEY.SAT.clerk);
+
   const simulatedCount = movements.length;
 
-  // --- operaciones capturadas en la demo ---
+  // ---------- Capturas de la demo, en el orden en que se hicieron ----------
+
   for (const op of ops) {
     try {
-      const d = TODAY;
-      const minute = op.minute ?? 600;
+      const minute = op.minute ?? 720;
       const captured = true;
       switch (op.kind) {
-        case "REQ":
-          if (!op.lines.length) throw new OperationRejected();
-          request(d, minute, op.warehouse, op.lines, op.user, op.note, captured);
+        case "REQ": {
+          const lines = op.lines.filter((l) => l.qty > 0 && ITEM_BY_REF[l.ref]);
+          if (!op.folio.trim() || !lines.length || requirementByFolio.has(op.folio.trim())) throw new OperationRejected();
+          register(T, minute, op.site, op.folio.trim(), lines, op.user, op.origin ?? "manual", captured);
           break;
+        }
+        case "AUT": {
+          const r = requirementByFolio.get(op.requirement);
+          if (!r || r.status !== "registered") throw new OperationRejected();
+          authorizeRequirement(r, { day: T, minute, user: op.user });
+          break;
+        }
         case "SURT": {
-          const r = requisitions.find((x) => x.folio === op.requisition && x.status === "P");
-          if (!r) throw new OperationRejected();
-          for (const l of op.lines) if (l.qty > usable("CEN", l.sku, d)) throw new OperationRejected();
-          supply(d, minute, r, op.lines, op.user, captured);
+          const picks = op.lines.filter((l) => l.qty > 0);
+          if (!picks.length) throw new OperationRejected();
+          const needed = new Map<string, number>();
+          for (const l of picks) {
+            const k = key(l.ref, l.lot ?? "");
+            needed.set(k, (needed.get(k) ?? 0) + l.qty);
+            if (needed.get(k)! > available(CEDIS, l, T)) throw new OperationRejected();
+          }
+          const requested = new Map<string, number>();
+          let dest: SiteKey;
+          if (op.source.type === "requirement") {
+            const r = requirementByFolio.get(op.source.folio);
+            if (!r || r.status !== "authorized") throw new OperationRejected();
+            dest = r.site;
+            for (const l of r.lines) requested.set(l.ref, (requested.get(l.ref) ?? 0) + l.qty);
+          } else {
+            const i = issueByFolio.get(op.source.folio);
+            if (!i || i.status !== "pending") throw new OperationRejected();
+            dest = i.site;
+            for (const l of i.lines) requested.set(l.ref, (requested.get(l.ref) ?? 0) + l.qty);
+          }
+          if (!supply(T, minute, dest, [op.source], requested, picks, op.user, op.reason, captured)) throw new OperationRejected();
           break;
         }
-        case "RCU": {
-          const e = shipments.find((x) => x.folio === op.shipment && x.status === "T");
-          if (!e) throw new OperationRejected();
-          receiveShipment(d, minute, e, op.lines, op.user, captured);
+        case "RCP": {
+          const t = transferByFolio.get(op.transfer);
+          if (!t || t.status !== "transit") throw new OperationRejected();
+          receive(T, minute, t, new Map(op.lines.map((l) => [key(l.ref, l.lot), l.qty])), op.user, captured);
           break;
         }
-        case "SAL":
-          for (const l of op.lines) if (usable(op.warehouse, l.sku, d) < l.qty) throw new OperationRejected();
-          deliver(d, minute, op.warehouse, op.area, op.lines, op.user, op.note, captured);
-          break;
-        case "CONTEO":
-          count(d, minute, op.warehouse, op.lines, op.user, captured);
-          break;
-        case "BAJA":
-          if (!lotsOf(op.warehouse, op.sku).some((l) => l.lot === op.lot)) throw new OperationRejected();
-          adjust(d, minute, op.warehouse, [{ sku: op.sku, qty: -1e9, lot: op.lot }], "Baja por caducidad", op.user, "", captured);
-          break;
-        case "OC":
-          order(d, minute, op.supplier, op.lines, op.user, captured);
-          break;
-        case "REC": {
-          const o = purchaseOrders.find((x) => x.folio === op.purchaseOrder && x.status === "T");
-          if (!o) throw new OperationRejected();
-          receiveOrder(d, minute, o, op.lots, op.user, captured);
+        case "CON": {
+          const picks = op.lines.filter((l) => l.qty > 0);
+          if (!picks.length || !op.procedure.trim()) throw new OperationRejected();
+          const needed = new Map<string, number>();
+          for (const l of picks) {
+            const k = key(l.ref, l.lot ?? "");
+            needed.set(k, (needed.get(k) ?? 0) + l.qty);
+            if (needed.get(k)! > available(op.site, l, T)) throw new OperationRejected();
+          }
+          issue(T, minute, op.site, op.remission, op.procedure.trim(), picks, op.user, captured);
           break;
         }
       }
-    } catch {
-      // Igual que el motor original: cualquier operación que falle se descarta.
+    } catch (error) {
+      if (!(error instanceof OperationRejected)) throw error;
       rejected.push(op);
     }
   }
@@ -578,20 +810,24 @@ export function build(ops: Operation[] = [], options: BuildOptions = {}): SimSta
   return {
     movements,
     lots,
-    purchaseOrders,
-    requisitions,
-    shipments,
+    stock,
+    requirements,
+    supplies,
+    transfers,
+    receptions,
+    differences,
+    issues,
     counts,
-    shortages,
+    adjustments,
+    initialLoads,
+    authorizations,
+    purchaseRequisitions,
+    purchaseOrders,
     rejected,
     simulatedCount,
     total,
     usable,
-    dailyUse,
-    networkDailyUse,
-    onOrder,
-    inTransit,
-    requested,
     lotsOf,
+    inTransit,
   };
 }

@@ -39,7 +39,7 @@ export function TopBar({ role, screen }: { role: Role; screen?: Screen }) {
         <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
         <Breadcrumb aria-label="Ubicación" className="min-w-0">
           <BreadcrumbList className="flex-nowrap">
-            <BreadcrumbItem className="truncate">{role.name}</BreadcrumbItem>
+            <BreadcrumbItem className="truncate">{role.title}</BreadcrumbItem>
             {screen && (
               <>
                 <BreadcrumbSeparator />

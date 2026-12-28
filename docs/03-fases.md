@@ -1,56 +1,39 @@
-# 03 · Fases y criterios de aceptación
+# 03 · Plan de trabajo por bloques (DIART)
 
-Cada fase termina con: build y pruebas en verde, capturas en `qa/fase-N/` (390, 768 y 1440 px, en claro y oscuro), revisión con `web-design-guidelines` y un resumen. **Después espera aprobación.**
+Sustituye al plan de fases 0 a 6 del kit genérico (terminado y publicado desde `desarrollo`; su detalle está en `docs/04-plan.md` y en el historial de git).
+El origen de este plan es `docs/05-indicaciones-diart.md`; el análisis, en `docs/06-impacto-diart.md §4`.
 
-## Fase 0 · Diagnóstico y plan (sin código de la app)
-1. Abre `referencia/demo-v3.html` con Playwright y recórrela como Dirección, Almacén Central y Unidad Norte. Toma capturas.
-2. Escribe `docs/04-plan.md` con:
-   - Los 10 problemas de UX/UI más graves que veas, en orden de impacto.
-   - La arquitectura de navegación por rol, para escritorio y para móvil (qué va en la barra inferior).
-   - Dos direcciones visuales con tokens (color, tipografía, radios y sombras), partiendo de `02-diseno.md §4`. Usa la skill `frontend-design` y explica qué tiene cada una de específico para este cliente.
-   - Wireframes ASCII de: el shell (escritorio y móvil), Inicio de unidad, Pedir al central, Recibir envíos, Surtir requisiciones e Inicio de dirección.
-   - Riesgos o dudas.
-3. **Criterio de aceptación:** yo elijo la dirección y apruebo los wireframes.
+## Cómo se cierra cada bloque
 
-## Fase 1 · Fundaciones
-- Scaffold de Next.js + TypeScript + Tailwind v4 + shadcn/ui, con el MCP de shadcn configurado (`npx shadcn@latest mcp init --client claude`).
-- Tokens de la dirección elegida en `globals.css` (claro y oscuro) y fuente cargada con `next/font`.
-- **Motor portado** a `src/lib/engine/` en TypeScript, con pruebas en Vitest del escenario de `01-producto.md §9`.
-- Store de Zustand con operaciones capturadas, deshacer y restablecer.
-- Página interna `/design` con colores, escala tipográfica, botones, badges de todos los estados, inputs, `QuantityInput`, `ItemCombobox`, una tabla, `EmptyState`, `KpiStat` y `ProcessRail`.
-- **Criterio de aceptación:** `/design` se ve limpio en claro y oscuro, y las pruebas del motor pasan.
+1. `npm run build`, `npm test`, `npm run typecheck` y `npm run lint` sin errores ni advertencias.
+2. Capturas con Playwright a 390, 768 y 1440 px, en claro y oscuro, en `qa/bloque-N/`, con `notas.md`.
+3. Revisión de diseño (skill `impeccable`) y corrección de lo crítico.
+4. Resumen breve: qué se hizo, qué se decidió y qué quedó pendiente.
+5. Un commit en la rama `diart`. **Alto y aprobación** antes del siguiente bloque.
 
-## Fase 2 · Shell y navegación
-- `AppSidebar` con `RoleSwitcher`, barra superior con migas, ⌘K y "?", y `MobileTabBar` por rol.
-- Rutas por rol, `PageHeader` y `HelpHint`.
-- `KardexSheet` (se abre desde cualquier insumo) y `CommandMenu` (buscar insumo, folio o pantalla, y cambiar de rol).
-- Pantalla **Inicio de unidad** completa, con pendientes, `ProcessRail`, indicadores, consumo por área y actividad.
-- **Criterio de aceptación:** se navega todo con teclado y en móvil la barra inferior funciona; sin scroll horizontal a 390 px.
+En todos los bloques: lo «Por confirmar» es configurable; las pantallas del almacenista se diseñan primero a 390 px; cantidades antes que valor.
 
-## Fase 3 · Procesos de unidad
-- **Pedir al central:** sugeridos precargados, `LineItemsEditor`, agregar insumo con combobox, enviar y "Mis requisiciones".
-- **Recibir envíos:** tarjeta por envío, "Llegó" editable con diferencia en vivo y confirmar, más el historial.
-- **Entregar a áreas:** selector de área, renglones con búsqueda y disponible, registrar y entregas recientes.
-- **Conteo y bajas:** hoja de conteo con filtro, "Llenar con sistema", diferencias, aplicar, bajas de vencidos e historial.
-- Existencias y Movimientos de la unidad.
-- **Criterio de aceptación:** el recorrido 2, 4, 5 y 6 de `01-producto.md §8` funciona de punta a punta en móvil y en escritorio, con deshacer.
+## Bloques
 
-## Fase 4 · Almacén Central
-- Inicio del central, Surtir requisiciones (con surtido parcial), Compras (sugeridas, calendario, generar órdenes y recibir), Conteo y bajas, Existencias, Caducidades y Movimientos.
-- **Criterio de aceptación:** el recorrido 3 y 7 funciona y el inventario cuadra con el motor.
+| Bloque | Contenido | Estado |
+| --- | --- | --- |
+| 1 · Datos maestros y motor | Sedes, catálogo de 420 referencias, lotes, 13 semanas simuladas, escenario de pruebas, configuración «Por confirmar», selector de perfil y sede, menús por perfil, Inicio de cada perfil, Sedes y Configuración | Terminado, en revisión |
+| 2 · Importación desde Excel | Asistente de 5 pasos en Web Worker, plantilla, archivo de ejemplo desordenado, catálogo virtualizado con alta y edición, prueba con 10,000 referencias | Por construir |
+| 3 · Existencias, caducidades y trazabilidad | Existencias por lote, «Por caducar», contador en la barra superior, rastreo de lote, «Mostrar valor» | Por construir |
+| 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Por construir |
+| 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Por construir |
+| 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Por construir |
+| 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Por construir |
+| 8 · Conectividad y permisos | Estado de conexión, «Simular sin conexión», cola y sincronización; matriz de permisos aplicada pantalla por pantalla | Por construir |
+| 9 · Recorrido, QA final y publicación | Guía y recorrido de 11 pasos, prueba de punta a punta, Lighthouse, publicación | Por construir |
 
-## Fase 5 · Dirección, exportación y guía
-- Inicio de dirección: pendientes de la red, flujo de abasto, indicadores, consumo semanal por unidad, estado por unidad y actividad.
-- Existencias (matriz), ¿Dónde se usó?, Caducidades, Movimientos y Catálogo.
-- **Exportar a ALPHA:** el Excel de 14 hojas con las mismas columnas de la demo actual y el TXT de conteo.
-  - Dentro del sandbox de un artifact de Claude no aplica; aquí es una descarga normal del navegador.
-- **Guía** en Sheet desde "?", más el recorrido guiado de 8 pasos.
-- **Criterio de aceptación:** el Excel abre en Excel y en Google Sheets con fechas reales, y el recorrido completo dura unos 10 minutos.
+## Criterios de aceptación del bloque 1
 
-## Fase 6 · Pulido, QA y publicación
-- Revisión completa con `web-design-guidelines` y con la lista de `02-diseno.md §14`, pantalla por pantalla.
-- Estados vacíos, de carga y de error; modo oscuro; teclado; lector de pantalla en los flujos principales.
-- Prueba de Playwright del recorrido completo.
-- Lighthouse ≥ 95 en accesibilidad y ≥ 90 en rendimiento en móvil.
-- Publicación en Vercel (exportación estática) y README con cómo correrla.
-- **Criterio de aceptación:** link público funcionando y yo apruebo la revisión final.
+- Datos maestros: 8 sedes (CEDIS + 7), 420 referencias únicas en 5 familias (90, 110, 120, 60 y 40), 4 proveedores ficticios.
+- Motor determinístico: misma semilla y fecha, mismo resultado; construye en menos de 500 ms.
+- El escenario de `docs/01-producto.md §9` se cumple con la semilla 7, con otra semilla y con otras fechas de trabajo.
+- El kardex cuadra con la existencia por lote; ningún lote vencido sale; lo que está en tránsito no suma a ninguna sede.
+- Un ajuste no mueve existencia hasta que se autoriza.
+- Flujo, conectividad y corte de cada sede, rangos de caducidad y método de valuación se cambian en pantalla y la app se recalcula.
+- Los 17 espacios (perfil + sede) navegan; toda pantalla existe, aunque sea para decir en qué bloque llega.
+- Sin scroll horizontal a 390 px y objetivos táctiles de 44 px.

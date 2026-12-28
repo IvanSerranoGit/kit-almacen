@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { screenHref } from "@/lib/navigation";
 
-// La raíz lleva al Inicio de Dirección.
+// La raíz lleva al Inicio de Gerencia.
 export default function HomePage() {
-  redirect(screenHref("direccion", "inicio"));
+  redirect(screenHref("gerencia", "inicio"));
 }

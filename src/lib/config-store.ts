@@ -1,0 +1,92 @@
+// Configuración provisional de la demo: lo que DIART todavía no confirma.
+// Se guarda en este navegador y se puede regresar a los valores provisionales.
+
+import { create } from "zustand";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import { DEFAULT_CONFIG, SITES, normalizeRanges, type Config, type SiteKey, type SiteSettings, type ValuationKey } from "@/lib/engine";
+
+export const CONFIG_STORAGE_KEY = "almacenes-demo:diart:configuracion:v1";
+
+interface ConfigState {
+  config: Config;
+  setSite(site: SiteKey, settings: Partial<SiteSettings>): void;
+  setExpiryRanges(ranges: number[]): void;
+  setValuation(valuation: ValuationKey): void;
+  /** Regresa todo a los valores provisionales. */
+  reset(): void;
+}
+
+const memory = new Map<string, string>();
+const memoryStorage: StateStorage = {
+  getItem: (name) => memory.get(name) ?? null,
+  setItem: (name, value) => void memory.set(name, value),
+  removeItem: (name) => void memory.delete(name),
+};
+
+function browserStorage(): StateStorage {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+  } catch {
+    // Almacenamiento bloqueado (modo privado o políticas del navegador).
+  }
+  return memoryStorage;
+}
+
+const FLOWS = ["transfer", "remission"];
+const CONNECTIVITY = ["fixed", "cellular", "offline"];
+
+/** Lo guardado se toma campo por campo; lo que no sea válido se queda con el valor provisional. */
+function restore(saved: unknown): Config {
+  const input = (saved ?? {}) as Partial<Config>;
+  const ranges = Array.isArray(input.expiryRanges) ? normalizeRanges(input.expiryRanges.filter((n) => typeof n === "number")) : [];
+  const sites = { ...DEFAULT_CONFIG.sites };
+  for (const s of SITES) {
+    const x = (input.sites as Partial<Record<SiteKey, Partial<SiteSettings>>> | undefined)?.[s.key];
+    if (!x) continue;
+    const base = DEFAULT_CONFIG.sites[s.key];
+    sites[s.key] = {
+      flow: s.kind === "cedis" ? null : FLOWS.includes(x.flow as string) ? x.flow! : base.flow,
+      connectivity: CONNECTIVITY.includes(x.connectivity as string) ? x.connectivity! : base.connectivity,
+      cutoffDay: Number.isInteger(x.cutoffDay) && x.cutoffDay! >= 1 && x.cutoffDay! <= 28 ? x.cutoffDay! : base.cutoffDay,
+    };
+  }
+  return {
+    expiryRanges: ranges.length ? ranges : DEFAULT_CONFIG.expiryRanges,
+    valuation: input.valuation === "last" || input.valuation === "average" ? input.valuation : DEFAULT_CONFIG.valuation,
+    sites,
+  };
+}
+
+export const useConfig = create<ConfigState>()(
+  persist(
+    (set, get) => ({
+      config: DEFAULT_CONFIG,
+      setSite(site, settings) {
+        const config = get().config;
+        set({ config: restore({ ...config, sites: { ...config.sites, [site]: { ...config.sites[site], ...settings } } }) });
+      },
+      setExpiryRanges(ranges) {
+        const clean = normalizeRanges(ranges);
+        if (clean.length) set({ config: { ...get().config, expiryRanges: clean } });
+      },
+      setValuation(valuation) {
+        set({ config: { ...get().config, valuation } });
+      },
+      reset() {
+        set({ config: DEFAULT_CONFIG });
+      },
+    }),
+    {
+      name: CONFIG_STORAGE_KEY,
+      version: 1,
+      storage: createJSONStorage(browserStorage),
+      partialize: (state) => ({ config: state.config }),
+      // Se lee después del primer render (ver StoreHydrator) para que coincida con el HTML estático.
+      skipHydration: true,
+      merge: (persisted, current) => ({ ...current, config: restore((persisted as { config?: unknown } | null)?.config) }),
+    },
+  ),
+);
+
+/** Verdadero si algún valor ya no es el provisional. */
+export const isConfigChanged = (config: Config): boolean => JSON.stringify(config) !== JSON.stringify(DEFAULT_CONFIG);

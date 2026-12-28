@@ -1,93 +1,72 @@
-// Bitácora: un renglón por documento registrado (portado de `docs()` y `docTxt()` de la demo original).
+// Bitácora: un renglón por documento registrado, con quién y cuándo.
 
-import {
-  AREA_BY_KEY,
-  SUPPLIER_BY_KEY,
-  WAREHOUSE_BY_KEY,
-  type AreaKey,
-  type MovementType,
-  type RequisitionStatus,
-  type SimState,
-  type SupplierKey,
-  type WarehouseKey,
-} from "@/lib/engine";
-import { countOf, formatMoney } from "@/lib/format";
+import { SITE_BY_KEY, type MovementType, type SimState, type SiteKey } from "@/lib/engine";
+import { countOf } from "@/lib/format";
 
-export type DocumentType = MovementType | "REQ" | "OC";
+export type ActivityType = "requirement" | "authorization" | "supply" | "reception" | "difference" | "remission" | "issue" | "count" | "adjustment" | "purchase" | "purchase-receipt";
 
-export interface DocumentEntry {
+export interface ActivityEntry {
+  key: string;
   day: number;
   minute: number;
-  folio: string;
-  type: DocumentType;
-  warehouse: WarehouseKey;
+  type: ActivityType;
+  /** Sede donde ocurrió. */
+  site: SiteKey;
   user: string;
+  text: string;
   captured?: boolean;
-  /** Renglones del documento. */
-  lines: number;
-  /** Importe del documento (0 en requisiciones y órdenes). */
-  value: number;
-  concept?: string;
-  dest?: WarehouseKey;
-  area?: AreaKey;
-  ref?: string;
-  purchaseOrder?: string;
-  supplier?: SupplierKey;
-  status?: RequisitionStatus;
 }
 
-/** Documentos de un almacén (o de toda la red), del más reciente al más antiguo. */
-export function listDocuments(S: SimState, warehouse?: WarehouseKey | null, limit = Infinity): DocumentEntry[] {
-  const byFolio = new Map<string, DocumentEntry>();
-  for (const m of S.movements) {
-    if (m.type === "INI" || (warehouse && m.warehouse !== warehouse)) continue;
-    let doc = byFolio.get(m.folio);
-    if (!doc) {
-      doc = { day: m.day, minute: m.minute, folio: m.folio, type: m.type, warehouse: m.warehouse, dest: m.dest, area: m.area, ref: m.ref, purchaseOrder: m.purchaseOrder, supplier: m.supplier, concept: m.concept, user: m.user, captured: m.captured, lines: 0, value: 0 };
-      byFolio.set(m.folio, doc);
+const pieces = (lines: { qty: number }[]) => countOf(lines.reduce((t, l) => t + l.qty, 0), "pieza", "piezas");
+
+/** Actividad de una sede (o de toda la red), de lo más reciente a lo más antiguo. */
+export function listActivity(S: SimState, site?: SiteKey | null, limit = 8): ActivityEntry[] {
+  const out: ActivityEntry[] = [];
+  const mine = (...sites: SiteKey[]) => !site || sites.includes(site);
+  const name = (key: SiteKey) => SITE_BY_KEY[key].shortName;
+
+  for (const r of S.requirements) {
+    if (!mine(r.site)) continue;
+    out.push({ key: r.folio, day: r.day, minute: r.minute, type: "requirement", site: r.site, user: r.user, captured: r.captured, text: `Registró el requerimiento ${r.folio} de ${name(r.site)} con ${countOf(r.lines.length, "renglón", "renglones")}` });
+    if (r.authorized) out.push({ key: `${r.folio}-aut`, day: r.authorized.day, minute: r.authorized.minute, type: "authorization", site: r.site, user: r.authorized.user, captured: r.captured, text: `Autorizó el requerimiento ${r.folio} de ${name(r.site)}` });
+  }
+  for (const t of S.transfers) {
+    if (!mine(t.origin, t.dest)) continue;
+    out.push({ key: t.folio, day: t.day, minute: t.minute, type: "supply", site: t.origin, user: t.user, captured: t.captured, text: `${t.kind === "direct" ? "Traspasó" : "Surtió y envió"} ${pieces(t.lines)} a ${name(t.dest)} (${t.folio})` });
+  }
+  for (const r of S.receptions) {
+    if (!mine(r.site)) continue;
+    out.push({ key: r.folio, day: r.day, minute: r.minute, type: r.difference ? "difference" : "reception", site: r.site, user: r.user, captured: r.captured, text: r.difference ? `Recibió ${r.transfer} con una diferencia por aclarar` : `Recibió completa la transferencia ${r.transfer}` });
+  }
+  for (const i of S.issues) {
+    if (!mine(i.site)) continue;
+    out.push({ key: i.folio, day: i.day, minute: i.minute, type: i.kind, site: i.site, user: i.user, captured: i.captured, text: `${i.kind === "remission" ? "Registró la remisión" : "Registró la salida"} ${i.folio} del procedimiento ${i.procedure}: ${pieces(i.lines)}` });
+  }
+  for (const c of S.counts) {
+    if (!mine(c.site)) continue;
+    out.push({ key: c.folio, day: c.day, minute: c.minute, type: "count", site: c.site, user: c.user, captured: c.captured, text: `Aplicó el conteo ${c.folio}: ${countOf(c.counted, "lote", "lotes")}, ${c.differences.length ? countOf(c.differences.length, "diferencia", "diferencias") : "sin diferencias"}` });
+  }
+  for (const a of S.adjustments) {
+    if (!mine(a.site) || !a.decided) continue;
+    out.push({ key: `${a.folio}-dec`, day: a.decided.day, minute: a.decided.minute, type: "adjustment", site: a.site, user: a.decided.user, captured: a.captured, text: `${a.status === "approved" ? "Aprobó" : "Rechazó"} el ajuste ${a.folio} de ${name(a.site)}` });
+  }
+  if (mine("CED"))
+    for (const o of S.purchaseOrders) {
+      out.push({ key: o.folio, day: o.day, minute: o.minute, type: "purchase", site: "CED", user: o.user, captured: o.captured, text: `Emitió la orden ${o.folio} con ${countOf(o.lines.length, "renglón", "renglones")}` });
+      if (o.receivedDay != null) out.push({ key: `${o.folio}-rec`, day: o.receivedDay, minute: 660, type: "purchase-receipt", site: "CED", user: SITE_BY_KEY.CED.storekeeper, captured: o.captured, text: `Recibió la compra ${o.folio} en CEDIS` });
     }
-    doc.lines++;
-    doc.value += m.qty * m.cost;
-  }
-  for (const r of S.requisitions)
-    if (!warehouse || r.warehouse === warehouse)
-      byFolio.set(r.folio, { day: r.day, minute: r.minute, folio: r.folio, type: "REQ", warehouse: r.warehouse, user: r.user, captured: r.captured, lines: r.lines.length, value: 0, status: r.status });
-  if (!warehouse || warehouse === "CEN")
-    for (const o of S.purchaseOrders)
-      byFolio.set(o.folio, { day: o.day, minute: o.minute, folio: o.folio, type: "OC", warehouse: "CEN", supplier: o.supplier, user: o.user, captured: o.captured, lines: o.lines.length, value: 0 });
-  const sorted = [...byFolio.values()].sort((x, y) => y.day - x.day || y.minute - x.minute);
-  return Number.isFinite(limit) ? sorted.slice(0, limit) : sorted;
-}
-
-/** Qué pasó, en una frase: "Entregó 23 renglones a Hospitalización". */
-export function describeDocument(doc: DocumentEntry): string {
-  switch (doc.type) {
-    case "REQ":
-      return `Pidió ${countOf(doc.lines, "insumo", "insumos")} al central (${doc.folio})`;
-    case "ENV":
-      return `Surtió ${doc.ref} y lo envió a ${WAREHOUSE_BY_KEY[doc.dest!].name}`;
-    case "RCU":
-      return `Recibió el envío ${doc.ref} del central`;
-    case "SAL":
-      return `Entregó ${countOf(doc.lines, "renglón", "renglones")} a ${AREA_BY_KEY[doc.area!].name} · ${formatMoney(doc.value)}`;
-    case "ENT":
-      return `Recibió la compra ${doc.purchaseOrder} de ${SUPPLIER_BY_KEY[doc.supplier!].name}`;
-    case "OC":
-      return `Generó la orden ${doc.folio} a ${SUPPLIER_BY_KEY[doc.supplier!].name}`;
-    default:
-      if (doc.folio.startsWith("CF")) return `Conteo físico ${doc.folio} con ${countOf(doc.lines, "ajuste", "ajustes")}`;
-      return `${doc.concept} (${doc.folio})`;
-  }
+  return out.sort((x, y) => y.day - x.day || y.minute - x.minute).slice(0, limit);
 }
 
 /** Nombre de cada tipo de movimiento en el kardex. */
 export const MOVEMENT_LABEL: Record<MovementType, string> = {
-  INI: "Inventario inicial",
+  INI: "Carga inicial",
   ENT: "Recepción de compra",
-  ENV: "Envío a unidad",
-  RCU: "Recepción de envío",
-  SAL: "Entrega a área",
+  TRS: "Salida por transferencia",
+  REC: "Recepción de transferencia",
+  REM: "Remisión por procedimiento",
+  SAL: "Salida",
   AJE: "Ajuste de entrada",
   AJS: "Ajuste de salida",
-  DIF: "Diferencia",
+  BAJ: "Baja de vencido",
 };

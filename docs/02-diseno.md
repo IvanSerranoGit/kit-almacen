@@ -192,3 +192,14 @@ Indicadores (4 compactos en una fila)
 - [ ] Los estados usan texto más color, nunca solo color.
 - [ ] Hay estado vacío, de carga (skeleton) y de error.
 - [ ] La ayuda está disponible con ⓘ y no estorba.
+
+## 15. Ajustes para DIART
+
+El brief se conserva. Cambia lo siguiente (detalle en `docs/05-indicaciones-diart.md`):
+
+- **Indicadores en piezas.** Ningún Inicio muestra dinero. El valor es una segunda capa («Mostrar valor», apagado por defecto) y vive en reportes y configuración.
+- **Celular primero para el almacenista.** Recibir, surtir, remisión, conteo y rastreo de lote se diseñan a 390 px en el bloque donde nacen; el escritorio es la ampliación.
+- **Selector de perfil y sede.** Cinco perfiles; almacenista de sede y administrativo de servicio eligen sede (submenú en escritorio, cuadrícula de sedes en celular).
+- **Dos etiquetas nuevas, sin color:** «Por confirmar» (borde punteado) junto a todo valor provisional y «Etapa 2» en Compras. No son estados.
+- **Estados de DIART** en un solo mapa (`status-badge.tsx`): registrado, autorizado, surtido parcial, en tránsito, recibido, con diferencia, pendiente, por autorizar, por vencer, vencido, cerrado.
+- **Pantallas por construir:** dicen en qué bloque llegan y qué harán; nunca una pantalla vacía ni un enlace roto.

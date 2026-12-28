@@ -16,11 +16,11 @@ const plex = IBM_Plex_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "Control de almacenes",
-    template: "%s · Control de almacenes",
+    default: "Inventarios DIART",
+    template: "%s · Inventarios DIART",
   },
   description:
-    "Demo de control de almacenes para una red clínica: cuánto se usa, dónde se usó y cuándo hay que comprar.",
+    "Demo de inventarios médicos para DIART: existencias por lote y caducidad en CEDIS y 7 sedes, con trazabilidad de cada movimiento.",
 };
 
 export const viewport: Viewport = {

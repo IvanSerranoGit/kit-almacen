@@ -1,129 +1,90 @@
-// Cálculos al día de trabajo. Portado de `calc(S)` en `referencia/engine.js`.
+// Cálculos al día de trabajo sobre el estado de la simulación.
+// Todo lo que depende de un valor "Por confirmar" lo recibe por la configuración.
 
-import {
-  ITEMS,
-  SAFETY_DAYS,
-  SUPPLIER_BY_KEY,
-  TODAY,
-  WAREHOUSES,
-} from "./data";
-import type {
-  BuildOptions,
-  Calc,
-  NetworkRow,
-  SimState,
-  StockRow,
-  StockStatus,
-} from "./types";
+import { FAMILIES, HISTORY_DAYS, ITEM_BY_REF, SITES, TODAY, WAREHOUSE_BY_KEY, type FamilyKey, type SiteKey } from "./data";
+import { DEFAULT_CONFIG } from "./config";
+import type { Calc, Config, LotRow, SimState, SiteSummary } from "./types";
 
-export const stockKey = (warehouse: string, sku: string): string => warehouse + "|" + sku;
+const WEEKS = HISTORY_DAYS / 7;
 
-export function calc(S: SimState, options: BuildOptions = {}): Calc {
-  const safetyDays = options.safetyDays ?? SAFETY_DAYS;
-  const d = TODAY + 1;
-  const network: Calc["network"] = {};
-  const stock: Calc["stock"] = {};
-  const purchaseSuggestions: Calc["purchaseSuggestions"] = [];
-  const upcomingPurchases: Calc["upcomingPurchases"] = [];
-  const lots: Calc["lots"] = [];
-  const requestSuggestions: Calc["requestSuggestions"] = {};
+export function calc(S: SimState, config: Config = DEFAULT_CONFIG): Calc {
+  const ranges = config.expiryRanges;
+  const firstRange = ranges[0] ?? 0;
+  const bySite = <V>(make: (site: SiteKey) => V) => Object.fromEntries(SITES.map((s) => [s.key, make(s.key)])) as Record<SiteKey, V>;
 
-  for (const item of ITEMS) {
-    const dailyUse = S.networkDailyUse(item.sku, d);
-    const position = WAREHOUSES.reduce((t, a) => t + S.usable(a.key, item.sku, TODAY), 0) + S.inTransit(item.sku);
-    const onOrder = S.onOrder(item.sku);
-    const leadTime = SUPPLIER_BY_KEY[item.supplier].leadTime;
-    const reorderPoint = Math.ceil(dailyUse * (leadTime + safetyDays));
-    const max = reorderPoint + Math.ceil(dailyUse * 21);
-    const p = position + onOrder;
-    const row: NetworkRow = { sku: item.sku, dailyUse, position, onOrder, reorderPoint, max, leadTime, supplier: item.supplier };
-    if (dailyUse > 0 && p <= reorderPoint) {
-      const suggestedQty = Math.ceil((max - p) / item.pack) * item.pack;
-      const suggestion = Object.assign(row, { suggestedQty, amount: suggestedQty * item.cost, coverDays: position / dailyUse });
-      purchaseSuggestions.push(suggestion);
-    } else if (dailyUse > 0) {
-      const daysToReorder = Math.floor((p - reorderPoint) / dailyUse);
-      if (daysToReorder <= 14) upcomingPurchases.push(Object.assign(row, { daysToReorder }));
+  const sites = bySite<SiteSummary>((site) => ({ site, pieces: 0, refs: 0, lots: 0, used30: 0, expired: 0, expiring: 0 }));
+  const families = Object.fromEntries(FAMILIES.map((f) => [f.key, 0])) as Record<FamilyKey, number>;
+  const lots: LotRow[] = [];
+  const refs = new Set<string>();
+
+  for (const [stockKey, list] of S.stock) {
+    if (!list.length) continue;
+    const separator = stockKey.indexOf("|");
+    const warehouse = stockKey.slice(0, separator);
+    const ref = stockKey.slice(separator + 1);
+    const site = WAREHOUSE_BY_KEY[warehouse].site;
+    const summary = sites[site];
+    summary.refs++;
+    refs.add(ref);
+    for (const l of list) {
+      const daysLeft = l.expiry - TODAY;
+      const range = daysLeft < 0 ? 0 : (ranges.find((limit) => daysLeft <= limit) ?? null);
+      lots.push({ site, warehouse, ref, lot: l.lot, expiry: l.expiry, daysLeft, qty: l.qty, cost: l.cost, range });
+      summary.pieces += l.qty;
+      summary.lots++;
+      if (daysLeft < 0) summary.expired++;
+      else if (daysLeft <= firstRange) summary.expiring++;
+      families[ITEM_BY_REF[ref].family] += l.qty;
     }
-    network[item.sku] = row;
+  }
+  lots.sort((x, y) => x.expiry - y.expiry || (x.ref < y.ref ? -1 : x.ref > y.ref ? 1 : 0) || (x.site < y.site ? -1 : 1));
+
+  const weekly = Array.from({ length: WEEKS }, (_, i) => ({ startDay: i * 7, bySite: bySite(() => 0) }));
+  let used30 = 0;
+  let usedPrevious30 = 0;
+  for (const m of S.movements) {
+    if (m.type !== "REM" && m.type !== "SAL") continue;
+    weekly[Math.min(WEEKS - 1, Math.floor(m.day / 7))].bySite[m.site] += m.qty;
+    if (m.day > TODAY - 30) {
+      used30 += m.qty;
+      sites[m.site].used30 += m.qty;
+    } else if (m.day > TODAY - 60) usedPrevious30 += m.qty;
   }
 
-  const toBuy = new Set(purchaseSuggestions.map((r) => r.sku));
-  for (const a of WAREHOUSES)
-    for (const item of ITEMS) {
-      const k = a.key;
-      const total = S.total(k, item.sku);
-      const usable = S.usable(k, item.sku, TODAY);
-      const value = S.lotsOf(k, item.sku).reduce((t, l) => t + l.qty * l.cost, 0);
-      let row: StockRow;
-      if (a.kind === "central") {
-        const net = network[item.sku];
-        const dailyUse = net.dailyUse;
-        const coverDays = dailyUse > 0 ? usable / dailyUse : Infinity;
-        const status: StockStatus = usable <= 0 ? "ago" : toBuy.has(item.sku) ? "com" : coverDays > 60 ? "exc" : "ok";
-        row = { warehouse: k, sku: item.sku, total, usable, dailyUse, coverDays, reorderPoint: net.reorderPoint, max: net.max, pending: net.onOrder, value, status };
-      } else {
-        const dailyUse = S.dailyUse(k, item.sku, d);
-        const pending = S.inTransit(item.sku, k) + S.requested(item.sku, k);
-        const reorderPoint = Math.ceil(dailyUse * 4);
-        const max = Math.ceil(dailyUse * 12);
-        const coverDays = dailyUse > 0 ? usable / dailyUse : Infinity;
-        const status: StockStatus =
-          dailyUse <= 0 && total <= 0
-            ? "na"
-            : usable <= 0
-              ? "ago"
-              : usable <= reorderPoint
-                ? usable + pending > reorderPoint
-                  ? "cam"
-                  : "ped"
-                : dailyUse > 0 && coverDays > 30
-                  ? "exc"
-                  : "ok";
-        row = { warehouse: k, sku: item.sku, total, usable, dailyUse, coverDays, reorderPoint, max, pending, value, status };
-        if (dailyUse > 0 && usable + pending <= reorderPoint && max - usable - pending >= 1) {
-          let list = requestSuggestions[k];
-          if (!list) {
-            list = [];
-            requestSuggestions[k] = list;
-          }
-          list.push({ sku: item.sku, usable, pending, dailyUse, reorderPoint, max, qty: max - usable - pending });
-        }
-      }
-      stock[stockKey(k, item.sku)] = row;
-      for (const l of S.lotsOf(k, item.sku))
-        if (l.qty > 0)
-          lots.push({ warehouse: k, sku: item.sku, lot: l.lot, expiry: l.expiry, daysLeft: l.expiry - TODAY, qty: l.qty, value: l.qty * l.cost });
+  // Costo por referencia: promedio ponderado de sus entradas, o el de la entrada más reciente.
+  const costs = new Map<string, { qty: number; amount: number; lastDay: number; last: number }>();
+  for (const lot of S.lots.values()) {
+    if (!lot.entered) continue;
+    const c = costs.get(lot.ref) ?? { qty: 0, amount: 0, lastDay: -1, last: lot.cost };
+    c.qty += lot.entered;
+    c.amount += lot.entered * lot.cost;
+    if (lot.entryDay >= c.lastDay) {
+      c.lastDay = lot.entryDay;
+      c.last = lot.cost;
     }
+    costs.set(lot.ref, c);
+  }
+  const unitCost = (ref: string): number => {
+    const c = costs.get(ref);
+    if (!c) return ITEM_BY_REF[ref]?.cost ?? 0;
+    return config.valuation === "last" ? c.last : c.amount / c.qty;
+  };
+  const value = (site?: SiteKey) => lots.reduce((t, l) => t + (!site || l.site === site ? l.qty * unitCost(l.ref) : 0), 0);
 
-  purchaseSuggestions.sort((a, b) => a.coverDays - b.coverDays);
-  upcomingPurchases.sort((a, b) => a.daysToReorder - b.daysToReorder);
-  lots.sort((a, b) => a.expiry - b.expiry);
-
-  const deliveries = S.movements.filter((m) => m.type === "SAL");
-  const deliveredValue: Calc["deliveredValue"] = (fromDay, toDay, filter) =>
-    deliveries.reduce((t, m) => t + (m.day >= fromDay && m.day <= toDay && (!filter || filter(m)) ? m.qty * m.cost : 0), 0);
-
-  const inventoryValue = [...S.lots.values()].reduce((t, list) => t + list.reduce((u, l) => u + l.qty * l.cost, 0), 0);
-  const suggestedAmount = purchaseSuggestions.reduce((t, r) => t + r.amount, 0);
-  const recent = S.requisitions.filter((r) => r.day >= TODAY - 29 && r.status !== "P");
-  let requestedQty = 0;
-  let suppliedQty = 0;
-  for (const r of recent)
-    for (const l of r.lines) {
-      requestedQty += l.qty;
-      suppliedQty += Math.min(l.supplied, l.qty);
-    }
-  const serviceLevel = requestedQty ? suppliedQty / requestedQty : 1;
+  let inTransit = 0;
+  for (const t of S.transfers) if (t.status === "transit") for (const l of t.lines) inTransit += l.qty;
 
   return {
-    network,
-    stock,
-    purchaseSuggestions,
-    upcomingPurchases,
     lots,
-    requestSuggestions,
-    kpi: { inventoryValue, suggestedAmount, serviceLevel },
-    deliveredValue,
+    expiry: {
+      expired: lots.filter((l) => l.range === 0),
+      ranges: ranges.map((limit) => ({ limit, lots: lots.filter((l) => l.range === limit) })),
+    },
+    sites,
+    families,
+    weekly,
+    kpi: { pieces: lots.reduce((t, l) => t + l.qty, 0), refs: refs.size, inTransit, used30, usedPrevious30 },
+    unitCost,
+    value,
   };
 }

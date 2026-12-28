@@ -1,112 +1,83 @@
-# 01 · Producto: roles, procesos y reglas
+# 01 · Producto: perfiles, procesos y reglas (DIART)
 
-Fuente de verdad funcional. Todo lo de aquí ya existe y funciona en `referencia/demo-v3.html` y `referencia/engine.js`.
+Fuente de verdad funcional de la demo de DIART. Resume `docs/05-indicaciones-diart.md` (lo que pidió DIART) con las decisiones tomadas al construir.
+Lo marcado **(por confirmar)** es provisional: DIART no lo ha definido, se puede cambiar en pantalla y nunca va fijo en el código.
+Del kit anterior solo queda la exportación a ALPHA (§7).
 
 ## 1. Red y datos maestros
-| Clave | Almacén | Función | Responsable | Pide al central |
-|---|---|---|---|---|
-| CEN | Almacén Central | Compra a proveedores y surte a las unidades. No entrega a áreas. | Laura Méndez (jefa de almacén central) | — |
-| NTE | Unidad Norte | Pide, recibe, entrega a sus áreas y cuenta | Jorge Ramírez | lun, mié, vie |
-| SUR | Unidad Sur | ídem | Ana Torres | mar, vie |
-| ORI | Unidad Oriente | ídem | Miguel Ortiz | lun, jue |
-| PTE | Unidad Poniente | ídem | Sofía Navarro | mié, sáb |
 
-- **Áreas:** Urgencias, Consulta externa, Hospitalización, Quirófano, Laboratorio y Curaciones. No todas las unidades tienen todas las áreas; ver `ALM[].a` en el motor.
-- **Proveedores:** Distribuidora Orión (6 días), Suministros Tláloc (8), Insumos Clínicos Andrómeda (10) y Grupo Cuauhtli Laboratorio (12).
-- **Insumos:** 36, en 7 categorías. Cada uno tiene clave, unidad de manejo, empaque de compra, costo, vida útil y proveedor.
-- **Compras:** las hace Rosa Gálvez, del área de compras del central.
-- **Periodo simulado:** del lunes 14 de septiembre al **sábado 12 de diciembre de 2026**, que es la fecha de trabajo de la demo.
+- **CEDIS DIART** (almacén central) y **7 sedes**: León, Texcoco, Tlaxcala, Pachuca, Azura Satélite, Azaura Durango y Marina. Nombres como vienen en el Excel **(por confirmar)**.
+- **Dos flujos de reposición** **(por confirmar qué sede va en cada uno)**:
+  - Transferencia: León, Tlaxcala, Pachuca y Durango. La sede pide por requerimiento y CEDIS surte.
+  - Remisión + transferencia: Texcoco, Satélite y Marina. Cada procedimiento genera una remisión y CEDIS repone lo usado.
+- Cada sede tiene un almacén, un servicio (Hemodinamia) **(por confirmar)**, conectividad (fija, celular o sin internet) y día de corte mensual **(por confirmar)**.
+- **Catálogo:** 420 referencias en 5 familias: catéteres 90, balones 110, stents 120, guías 60 e introductores 40. La **referencia** es la clave única. Campos: referencia, descripción, familia, unidad (pieza), costo y proveedor **(por confirmar el mínimo)**. Descripciones genéricas y costos de ejemplo.
+- **Lote y caducidad** no están en el catálogo: viven en la existencia y en cada movimiento. Un lote tiene una sola caducidad.
+- Volumen de referencia: unas 4,600 piezas en CEDIS y 8,100 en León **(por confirmar si son piezas o referencias)**.
 
-## 2. Roles y pantallas
-El rol se elige con un selector tipo "espacio de trabajo". Cada rol ve su propio menú.
+## 2. Perfiles y pantallas
 
-**Dirección (toda la red)**
-- Inicio: pendientes de la red, flujo de abasto, indicadores, consumo semanal por unidad, estado de cada unidad, dónde se usó y actividad reciente.
-- Existencias: matriz de insumo por almacén con existencia y días que alcanza.
-- ¿Dónde se usó?: consumo por unidad y área, detalle por área y lo que no se pudo entregar.
-- Caducidades, Movimientos (kardex general) y Catálogo.
-- Exportar a ALPHA: Excel de 14 hojas, TXT de conteo y preguntas para Castelec.
-- Guía de la demo.
+Cinco perfiles; almacenista de sede y administrativo de servicio eligen sede (17 espacios en total). La matriz es una propuesta **(por confirmar)** y vive en `lib/permissions.ts`.
 
-**Almacén Central**
-- Inicio: requisiciones por surtir, compras por hacer, órdenes en camino, nivel de servicio y actividad.
-- Surtir requisiciones: surtir y enviar, con surtido parcial cuando no alcanza.
-- Compras: sugeridas, calendario de 14 días, generar órdenes por proveedor y recibir compras.
-- Conteo y bajas, Existencias, Caducidades y Movimientos.
+| Perfil | Qué hace | Alcance |
+| --- | --- | --- |
+| Gerencia de almacén | Autoriza requerimientos, ajustes, bajas y cargas iniciales; configura sedes y valores provisionales | Toda la red |
+| Almacenista CEDIS | Surte y envía, recibe compras, cuenta, hace requisiciones de compra | CEDIS |
+| Almacenista de sede | Recibe transferencias, registra requerimientos y consumo por procedimiento, cuenta | Su sede |
+| Administrativo de servicio | Registra requerimientos y remisiones o salidas por procedimiento | Su sede |
+| Compras (etapa 2) | Relaciona la orden de compra de ALPHA con la requisición | Toda la red |
 
-**Unidad (Norte, Sur, Oriente o Poniente)**
-- Inicio: pendientes de la unidad y los 5 pasos de su proceso, indicadores, consumo por área y bitácora.
-- Pedir al central: requisición sugerida y editable, más el historial de mis requisiciones.
-- Recibir envíos: confirmar lo que llegó, con diferencias, más el historial de recepciones.
-- Entregar a áreas: vale de salida con renglones, más las entregas recientes.
-- Conteo y bajas: hoja de conteo, bajas de vencidos e historial.
-- Existencias y Movimientos de la unidad.
+Las pantallas de cada perfil están en `lib/navigation.ts`, con el bloque en que se construye cada una.
 
-## 3. Ciclo de abasto
-| # | Paso | Quién | Documento | Efecto en el inventario |
-|---|---|---|---|---|
-| 1 | Comprar | Central | OC-2026-#### | Ninguno; la orden queda en tránsito |
-| 2 | Recibir la compra | Central | RC-##### | Suma al central, con lote y caducidad |
-| 3 | Pedir | Unidad | RQ-{UNI}-#### | Ninguno; queda pendiente en el central |
-| 4 | Surtir y enviar | Central | EN-##### | Resta al central; el envío queda en tránsito |
-| 5 | Recibir el envío | Unidad | RE-{UNI}-##### | Suma a la unidad; registra diferencias |
-| 6 | Entregar a un área | Unidad | VS-{UNI}-##### | Resta a la unidad y registra dónde se usó |
-| 7 | Contar y dar de baja | Central y unidades | CF-{ALM}-#### / AJ-##### | Ajusta diferencias; baja lotes vencidos |
-| 8 | Exportar | Dirección | Excel / TXT | Ninguno |
+## 3. Procesos
 
-## 4. Reglas de cálculo (no cambiar)
-- **Consumo diario:** promedio de los 28 días anteriores de lo que pidieron las áreas, incluido lo que no se pudo entregar. Si hay menos de 28 días de historia, se completa con lo esperado.
-- **Existencia utilizable:** existencia sin lotes vencidos. Solo esta se entrega o se envía.
-- **Primero en caducar, primero en salir:** entregas, envíos y bajas sin lote toman primero el lote que caduca antes.
-- **Unidad:** punto de reorden = consumo × 4 días; máximo = consumo × 12 días.
-  - Sugerido para pedir = máximo − existencia utilizable − pendiente (requisiciones pendientes y envíos en tránsito).
-  - "Por pedir" si existencia + pendiente ≤ reorden. "En camino" si la existencia está bajo el reorden pero lo pendiente lo cubre.
-- **Central (compras de la red):** consumo de la red = suma de las 4 unidades.
-  - Posición = existencia utilizable de los 5 almacenes + envíos en tránsito + órdenes de compra en tránsito.
-  - Punto de reorden = consumo de la red × (días de entrega del proveedor + 7 de revisión semanal + 10 de seguridad). Máximo = reorden + consumo × 21.
-  - Comprar si posición ≤ reorden. Sugerido = máximo − posición, redondeado hacia arriba al empaque de compra.
-  - **Calendario de compras:** días hasta tocar el reorden = ⌊(posición − reorden) / consumo⌋, mostrado si es ≤ 14.
-- **Surtido:** el central surte de lunes a sábado las requisiciones de días anteriores. Si no alcanza, surte lo que hay y queda "Surtida parcial". El envío llega al día siguiente.
-- **Recepción:** por defecto llega lo enviado. Si llega menos, se registra un renglón DIF informativo que no mueve existencia.
-- **Bajas:** los lotes vencidos no se entregan; se dan de baja con un ajuste. En la simulación se dan de baja los lunes.
-- **Nivel de servicio:** lo surtido entre lo pedido, en las requisiciones de los últimos 30 días que no estén pendientes.
-- **Estados:** Agotado, Por pedir, En camino, Comprar, Suficiente, Exceso (más de 30 días en unidades o 60 en el central) y Sin uso. En documentos: Pendiente, Surtida, Surtida parcial, En tránsito y Recibido. En lotes: Vencido.
-- **Valor del inventario:** cantidad × costo del lote.
+1. **Requerimiento.** Se genera en ALPHA ERP; la app lo **registra** con su folio, Gerencia lo **autoriza** y se le da seguimiento hasta la recepción.
+   Estados: registrado, autorizado, en surtido, surtido parcial, surtido, en tránsito, recibido, cerrado. En la demo surtir y enviar son un solo paso.
+2. **Surtido y transferencia.** CEDIS elige lotes; se sugiere el que caduca primero (FEFO) y se puede cambiar. Si no alcanza, el surtido es parcial y lleva motivo. Lo enviado queda **en tránsito** y no suma a ninguna sede.
+3. **Recepción.** La sede confirma por lote lo que llegó. Si llegó menos, queda una **diferencia** por aclarar con CEDIS: se resuelve como «apareció» (entrada autorizada en el origen) o como pérdida. El requerimiento se cierra solo al recibir completo o al resolver la diferencia.
+4. **Consumo por procedimiento.** Con folio de procedimiento. En sedes con remisión es una **remisión**, que descuenta la existencia y pide la reposición a CEDIS; en las demás es una **salida**.
+5. **Conteo cíclico.** Mensual, después del corte del servicio. Las diferencias se vuelven una **solicitud de ajuste**.
+6. **Ajustes, bajas y carga inicial.** No cambian la existencia hasta que Gerencia las autoriza. Un lote vencido solo sale por baja autorizada.
+7. **Compras (etapa 2).** Requisición del almacén, orden de compra emitida en ALPHA, recepción en CEDIS con lote, caducidad y costo. La app avisa y propone; no genera órdenes **(por confirmar)**.
+
+## 4. Reglas
+
+- La existencia se lleva por **sede, almacén, referencia, lote y caducidad**. El kardex siempre cuadra con ella.
+- El **lote es obligatorio** en toda entrada y salida. Un lote vencido no se puede surtir, transferir ni consumir.
+- **Cantidades primero.** Indicadores y pantallas operativas en piezas. El valor económico es una segunda capa («Mostrar valor», apagado por defecto).
+- **Alertas de caducidad:** vencido y avisos a 30, 60 y 90 días **(por confirmar)**.
+- **Valuación:** costo promedio o último costo **(por confirmar)**; cada entrada guarda su costo, así que se recalcula sin rehacer la historia.
+- Cambiar un valor provisional no reescribe la historia simulada: aplica a los cálculos y a lo que se capture después.
 
 ## 5. Operaciones que se capturan
-Se guardan como una lista de operaciones que se reproduce sobre la simulación (ver `build(ops)` en el motor): `REQ`, `SURT`, `RCU`, `SAL`, `CONTEO`, `BAJA`, `OC` y `REC`.
-- Cada operación lleva la hora de captura.
-- Deshacer quita el último grupo de operaciones. Restablecer borra todas.
-- Una operación sin existencia suficiente se rechaza y se avisa al usuario.
 
-## 6. Exportación a ALPHA
-- **Excel de 14 hojas:** Movimientos, Requisiciones, Envios, Existencias, Resumen_existencias, Compras_sugeridas, Pedidos_sugeridos, Ordenes_compra, Conteos, Catalogo, Almacenes, Areas, Proveedores y Diccionario. Las columnas exactas están en `workbook()` de la demo actual.
-- Fechas como fechas reales de Excel. Los catálogos llevan una columna vacía `clave_alpha`.
-- Filtros de la exportación: rango de fechas y "solo capturados".
-- **TXT de conteo por almacén:** `clave<TAB>cantidad`, una línea por insumo, con fin de línea CRLF.
-- **Preguntas para Castelec:** formato de importación de inventario, cómo maneja transferencias y mercancía en tránsito, mapeo de claves y si ALPHA está en servidor propio, en línea o en la nube.
+Registrar requerimiento, autorizarlo, surtir y enviar (requerimiento o remisión), recibir transferencia y registrar consumo por procedimiento.
+Se guardan en el navegador, se pueden deshacer y se borran con «Restablecer la demo». Una operación imposible (sin existencia, lote vencido, folio repetido) se rechaza con su motivo.
+Conteos, ajustes, bajas, cargas iniciales, traspasos y compras se capturan en sus bloques (4, 5 y 7).
 
-## 7. Guía de la demo (contenido)
-Qué es la demo, el diagrama de la red, el ciclo de abasto, para qué sirve cada rol, un recorrido sugerido de 8 pasos, conceptos clave, estados y colores, qué es simulado y qué hay que confirmar con el cliente. El texto está en `pGuia()` y en `HELP` de la demo actual; reescríbelo más corto donde se pueda.
+## 6. Configuración «Por confirmar»
 
-## 8. Recorrido de presentación
-1. Dirección › Inicio.
-2. Unidad Oriente › Pedir: enviar la requisición sugerida de 9 insumos.
-3. Central › Surtir: surtir lo de Oriente y lo de Poniente.
-4. Unidad Norte › Recibir: confirmar el envío y bajar una cantidad para mostrar una diferencia.
-5. Unidad Norte › Entregar: un vale a Quirófano o Urgencias.
-6. Unidad Poniente › Conteo y bajas: dar de baja el vencido y aplicar un conteo.
-7. Central › Compras: generar órdenes y recibir la que llega hoy.
-8. Dirección › Exportar a ALPHA.
+Editable en pantalla y guardada en el navegador: flujo, conectividad y corte de cada sede (Sedes); rangos de caducidad y método de valuación (Configuración).
+La lista completa de pendientes, con su valor provisional y quién lo define, está en `lib/open-items.ts` y se ve en Configuración y en la guía.
 
-## 9. Escenario esperado al 12 dic 2026 (semilla 7, sin capturas)
-Úsalo como pruebas del motor portado:
-- Requisición pendiente única: **RQ-PTE-0026** (Poniente).
-- Envíos en tránsito: **EN-00110 → NTE** y **EN-00111 → SUR**.
-- Unidad Oriente con **9** insumos por pedir y Norte con **1**.
-- **9** compras sugeridas en el central.
-- Nivel de servicio de 30 días: **97 %**.
-- Existe un lote vencido en Poniente (Clorhexidina 2 %).
-- La orden con más retraso es **OC-2026-0021** (Andrómeda), que llegó 6 días tarde en noviembre.
+## 7. Exportación a ALPHA
 
-Si al portar el motor cambia algún número, el port está mal.
+Excel y TXT para cargar en ALPHA ERP mediante una automatización. Se adapta al modelo de DIART en el bloque 6; falta saber si ALPHA exporta los requerimientos y en qué formato **(por confirmar)**.
+
+## 8. Guía y recorrido
+
+La guía («?») explica la demo, la red, los perfiles, el avance por bloques, los pendientes de DIART y los conceptos. El recorrido de presentación de 11 pasos se construye en el bloque 9.
+
+## 9. Escenario esperado en la fecha de trabajo (semilla 7, sin capturas)
+
+Fecha de trabajo provisional: **28 de diciembre de 2026** **(por confirmar: será el día de la presentación)**. El escenario se cumple con cualquier fecha y semilla.
+
+- 2 requerimientos registrados, por autorizar (Tlaxcala y Durango).
+- 1 requerimiento autorizado, por surtir (Pachuca).
+- 2 transferencias en tránsito (León, por requerimiento; Marina, reposición de remisión).
+- 1 recepción con diferencia por aclarar (Durango).
+- 1 remisión pendiente de reposición (Satélite).
+- 6 lotes que vencen en 30 días o menos y 1 lote vencido (León).
+- 1 conteo con ajustes por autorizar (Pachuca).
+- Carga inicial de CEDIS autorizada.
+- CEDIS entre 4,300 y 4,900 piezas; León entre 7,800 y 8,400.

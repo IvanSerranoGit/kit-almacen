@@ -2,7 +2,7 @@
 
 import { toast } from "sonner";
 import { formatNumber } from "@/lib/format";
-import { useDrafts } from "@/lib/drafts";
+import { isConfigChanged, useConfig } from "@/lib/config-store";
 import { useOperations } from "@/lib/store";
 import { useUi } from "@/lib/ui-store";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ export function ResetDialog() {
   const setOpen = useUi((state) => state.setResetOpen);
   const count = useOperations((state) => state.ops.length);
   const reset = useOperations((state) => state.reset);
+  const changed = useConfig((state) => isConfigChanged(state.config));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -29,9 +30,9 @@ export function ResetDialog() {
         <DialogHeader>
           <DialogTitle>Restablecer la demo</DialogTitle>
           <DialogDescription>
-            {count === 0
-              ? "No hay registros capturados en este navegador. La demo ya está en sus datos originales."
-              : `Se ${count === 1 ? "borrará 1 registro capturado" : `borrarán ${formatNumber(count)} registros capturados`} en este navegador y la demo volverá a sus datos originales. Esto no se puede deshacer.`}
+            {count === 0 && !changed
+              ? "No hay registros capturados ni valores cambiados en este navegador. La demo ya está en sus datos originales."
+              : `${count === 0 ? "No hay registros capturados" : count === 1 ? "Se borrará 1 registro capturado" : `Se borrarán ${formatNumber(count)} registros capturados`} en este navegador${changed ? " y la configuración volverá a sus valores provisionales" : ""}. Esto no se puede deshacer.`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -40,10 +41,10 @@ export function ResetDialog() {
           </DialogClose>
           <Button
             variant="destructive"
-            disabled={count === 0}
+            disabled={count === 0 && !changed}
             onClick={() => {
               reset();
-              useDrafts.getState().clear();
+              useConfig.getState().reset();
               setOpen(false);
               toast("La demo volvió a sus datos originales");
             }}

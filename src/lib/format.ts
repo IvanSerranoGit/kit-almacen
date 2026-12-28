@@ -1,6 +1,6 @@
 // Fechas, moneda, plurales y unidades, siempre en español de México.
 
-import { ITEM_BY_SKU, START, TODAY } from "@/lib/engine";
+import { START, TODAY } from "@/lib/engine";
 
 const LOCALE = "es-MX";
 const TIME_ZONE = "America/Mexico_City";
@@ -88,14 +88,15 @@ export const plural = (n: number, one: string, many: string): string => (n === 1
 export const countOf = (n: number, one: string, many: string): string =>
   `${formatNumber(n)} ${plural(n, one, many)}`;
 
-/** Plural de una unidad de manejo (todas terminan en vocal). */
-export const pluralUnit = (unit: string, qty: number): string => (qty === 1 ? unit : unit + "s");
+/** Piezas con su sustantivo: "1 pieza", "4,600 piezas". */
+export const formatPieces = (n: number): string => countOf(n, "pieza", "piezas");
 
-/** Unidad de manejo del insumo, en singular o plural según la cantidad. */
-export const unitOf = (sku: string, qty: number): string => pluralUnit(ITEM_BY_SKU[sku].unit, qty);
-
-/** Cantidad con unidad: "10 cajas". */
-export const formatQty = (sku: string, qty: number): string => `${formatNumber(qty)} ${unitOf(sku, qty)}`;
+/** Tiempo para caducar: "vence en 12 días", "vence hoy" o "venció hace 6 días". */
+export function formatDaysLeft(daysLeft: number): string {
+  if (daysLeft === 0) return "vence hoy";
+  const days = `${formatNumber(Math.abs(daysLeft))} ${plural(Math.abs(daysLeft), "día", "días")}`;
+  return daysLeft < 0 ? `venció hace ${days}` : `vence en ${days}`;
+}
 
 /** Días que alcanza la existencia: "12 días", "1 día" o "—" si no hay consumo. */
 export function formatCoverDays(days: number): string {

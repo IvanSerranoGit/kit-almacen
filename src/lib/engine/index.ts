@@ -1,5 +1,5 @@
 export * from "./data";
 export * from "./types";
+export * from "./config";
 export { build } from "./build";
-export { calc, stockKey } from "./calc";
-export * from "./export";
+export { calc } from "./calc";

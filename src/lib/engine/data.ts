@@ -1,216 +1,302 @@
-// Datos maestros de la red: almacenes, áreas, proveedores e insumos.
-// Portado de `referencia/engine.js` sin cambiar valores.
+// Datos maestros de DIART: sedes, almacenes, familias, proveedores y catálogo simulado.
+// Las descripciones son genéricas (sin marcas) y los costos son de ejemplo (docs/05-indicaciones-diart.md).
 
-export type WarehouseKey = "CEN" | "NTE" | "SUR" | "ORI" | "PTE";
-export type AreaKey = "URG" | "CEX" | "HOS" | "QX" | "LAB" | "CUR";
+export type SiteKey = "CED" | "LEO" | "TEX" | "TLA" | "PAC" | "SAT" | "DUR" | "MAR";
+export type FamilyKey = "CAT" | "BAL" | "STE" | "GUI" | "INT";
 export type SupplierKey = "P01" | "P02" | "P03" | "P04";
-export type CategoryKey = "CUR" | "EPP" | "INY" | "SOL" | "DES" | "LAB" | "QUI";
-
-export type AreaWeights = Partial<Record<AreaKey, number>>;
+/** Cómo se repone una sede: por transferencia, o por remisión de cada procedimiento más transferencia. */
+export type FlowKey = "transfer" | "remission";
+export type ConnectivityKey = "fixed" | "cellular" | "offline";
+/** Clave de almacén: la sede y un consecutivo, por ejemplo `LEO-01`. */
+export type WarehouseKey = string;
 
 export interface Warehouse {
   key: WarehouseKey;
+  site: SiteKey;
   name: string;
-  shortName: string;
-  kind: "central" | "unit";
-  manager: string;
-  role: string;
-  /** Factor de tamaño de la unidad (solo unidades). */
-  factor: number;
-  /** Áreas de consumo de la unidad. */
-  areas: AreaKey[];
-  /** Días de la semana en que la unidad pide al central (0 = domingo). */
-  requestDays: number[];
 }
 
-export interface Area {
-  key: AreaKey;
+export interface Site {
+  key: SiteKey;
   name: string;
-  /** Factor de actividad por día de la semana (0 = domingo). */
-  dayFactor: number[];
-  /** Días de la semana en que el área recibe vales de entrega. */
-  voucherDays: number[];
+  shortName: string;
+  kind: "cedis" | "site";
+  /** Valores provisionales, editables en el catálogo de sedes (CEDIS no tiene flujo de reposición). */
+  flow: FlowKey | null;
+  connectivity: ConnectivityKey;
+  /** Día del mes en que corta el servicio; el conteo cíclico va después. */
+  cutoffDay: number;
+  /** El modelo admite varios almacenes por sede; la demo usa uno. */
+  warehouses: Warehouse[];
+  /** Almacenista de la sede. */
+  storekeeper: string;
+  /** Administrativo del servicio (las sedes; CEDIS no tiene). */
+  clerk: string;
+  /** Procedimientos por día hábil, para la simulación. */
+  procedures: number;
+  /** Piezas objetivo al inicio de la simulación. */
+  pieces: number;
+  /** Fracción del catálogo que maneja la sede. */
+  range: number;
+  /** Días de traslado desde CEDIS. */
+  transitDays: number;
+  /** Día de la semana en que registra su requerimiento (0 = domingo). */
+  requestDay: number;
 }
+
+const site = (
+  key: SiteKey,
+  name: string,
+  shortName: string,
+  flow: FlowKey | null,
+  connectivity: ConnectivityKey,
+  cutoffDay: number,
+  storekeeper: string,
+  clerk: string,
+  procedures: number,
+  pieces: number,
+  range: number,
+  transitDays: number,
+  requestDay: number,
+): Site => ({
+  key,
+  name,
+  shortName,
+  kind: key === "CED" ? "cedis" : "site",
+  flow,
+  connectivity,
+  cutoffDay,
+  warehouses: [{ key: `${key}-01`, site: key, name: key === "CED" ? "Almacén central" : "Almacén de hemodinamia" }],
+  storekeeper,
+  clerk,
+  procedures,
+  pieces,
+  range,
+  transitDays,
+  requestDay,
+});
+
+// Nombres de sede como vienen en el Excel de DIART ("Azura Satélite" y "Azaura Durango": por confirmar).
+// Flujo provisional: transferencia fuera del valle de México, remisión en la zona metropolitana.
+export const SITES: Site[] = [
+  site("CED", "CEDIS DIART", "CEDIS", null, "fixed", 28, "Laura Méndez", "", 0, 5900, 1, 0, 1),
+  site("LEO", "León", "León", "transfer", "fixed", 25, "Jorge Ramírez", "Patricia Luna", 6, 9450, 0.96, 2, 2),
+  site("TEX", "Texcoco", "Texcoco", "remission", "offline", 20, "Ana Torres", "Raúl Cisneros", 1.2, 1500, 0.5, 1, 4),
+  site("TLA", "Tlaxcala", "Tlaxcala", "transfer", "fixed", 15, "Miguel Ortiz", "Elena Vargas", 1.6, 1900, 0.56, 1, 3),
+  site("PAC", "Pachuca", "Pachuca", "transfer", "fixed", 25, "Sofía Navarro", "Héctor Salas", 2.2, 2400, 0.64, 1, 4),
+  site("SAT", "Azura Satélite", "Satélite", "remission", "cellular", 10, "Daniel Rojas", "Mónica Paredes", 2, 1800, 0.58, 1, 5),
+  site("DUR", "Azaura Durango", "Durango", "transfer", "fixed", 5, "Carmen Ibarra", "Luis Zamora", 1.8, 2100, 0.6, 2, 1),
+  site("MAR", "Marina", "Marina", "remission", "cellular", 18, "Iván Castillo", "Teresa Aguirre", 1.5, 1600, 0.52, 1, 2),
+];
+
+export const SITE_BY_KEY = Object.fromEntries(SITES.map((s) => [s.key, s])) as Record<SiteKey, Site>;
+export const BRANCHES = SITES.filter((s) => s.kind === "site");
+export const CEDIS: SiteKey = "CED";
+export const WAREHOUSES: Warehouse[] = SITES.flatMap((s) => s.warehouses);
+export const WAREHOUSE_BY_KEY: Record<WarehouseKey, Warehouse> = Object.fromEntries(WAREHOUSES.map((w) => [w.key, w]));
+/** Almacén principal de la sede (el único, mientras DIART no diga si hay más). */
+export const mainWarehouse = (key: SiteKey): WarehouseKey => SITE_BY_KEY[key].warehouses[0].key;
+
+/** Rol que autoriza y perfil de Compras. DIART no los nombró: por confirmar. */
+export const MANAGER_USER = "Gabriela Fuentes";
+export const PURCHASING_USER = "Rosa Gálvez";
+/** Servicio único por sede mientras DIART no comparta su catálogo de servicios. */
+export const SERVICE = "Hemodinamia";
+
+export interface Family {
+  key: FamilyKey;
+  name: string;
+  singular: string;
+  /** Referencias simuladas. */
+  count: number;
+  /** Costo de ejemplo en MXN (mínimo y máximo). */
+  cost: [number, number];
+}
+
+export const FAMILIES: Family[] = [
+  { key: "CAT", name: "Catéteres", singular: "Catéter", count: 90, cost: [900, 6000] },
+  { key: "BAL", name: "Balones", singular: "Balón", count: 110, cost: [3000, 15000] },
+  { key: "STE", name: "Stents", singular: "Stent", count: 120, cost: [8000, 35000] },
+  { key: "GUI", name: "Guías", singular: "Guía", count: 60, cost: [800, 4500] },
+  { key: "INT", name: "Introductores", singular: "Introductor", count: 40, cost: [300, 1500] },
+];
+export const FAMILY_BY_KEY = Object.fromEntries(FAMILIES.map((f) => [f.key, f])) as Record<FamilyKey, Family>;
 
 export interface Supplier {
   key: SupplierKey;
   name: string;
-  /** Días de entrega. */
-  leadTime: number;
 }
 
-export interface Category {
-  key: CategoryKey;
-  name: string;
-  supplier: SupplierKey;
-  weights: AreaWeights;
-}
+// Nombres inventados para la demo.
+export const SUPPLIERS: Supplier[] = [
+  { key: "P01", name: "Insumos Cardiovasculares del Centro" },
+  { key: "P02", name: "Distribuidora Hemodinámica Nacional" },
+  { key: "P03", name: "Suministros Endovasculares del Bajío" },
+  { key: "P04", name: "Material Intervencionista de Occidente" },
+];
+export const SUPPLIER_BY_KEY = Object.fromEntries(SUPPLIERS.map((s) => [s.key, s])) as Record<SupplierKey, Supplier>;
 
 export interface Item {
-  sku: string;
-  name: string;
-  /** Unidad de manejo. */
+  /** Identificador operativo y clave única del artículo. */
+  ref: string;
+  description: string;
+  family: FamilyKey;
+  /** Unidad de medida. */
   unit: string;
-  /** Piezas por empaque de compra. */
-  pack: number;
+  /** Costo unitario de catálogo. */
   cost: number;
-  /** Vida útil en meses. */
-  shelfLifeMonths: number;
-  /** Consumo diario base. */
-  rate: number;
-  /** Insumo con demanda estacional (temporada respiratoria). */
-  seasonal: boolean;
-  category: CategoryKey;
   supplier: SupplierKey;
-  weights: AreaWeights;
+  /** Peso de uso en la simulación (qué tan seguido se consume). */
+  weight: number;
 }
 
-/** Lunes 14 de septiembre de 2026 (UTC). */
-export const START = Date.UTC(2026, 8, 14);
-export const DAYS = 90;
-/** Índice del día de trabajo de la demo: sábado 12 de diciembre de 2026. */
-export const TODAY = DAYS - 1;
-/** 7 días de revisión semanal + 10 de seguridad. */
-export const SAFETY_DAYS = 17;
+/** Generador determinístico (mulberry32). */
+export function createRng(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type Draft = [ref: string, description: string];
+
+/** Número sin punto para armar referencias: 3.0 → "30", 2.25 → "225". */
+const code = (n: number): string => (Number.isInteger(n) ? `${n}0` : String(n).replace(".", ""));
+const mm = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+
+function catheters(): Draft[] {
+  const out: Draft[] = [];
+  const diagnostic = ["JR4", "JL4", "JL3.5", "JR3.5", "AL1", "AR1", "MPA", "JL5", "JR5", "AL2", "AR2"];
+  for (const fr of [6, 5])
+    for (const curve of diagnostic) out.push([`CDX-${curve.replace(".", "")}-${fr}F`, `Catéter diagnóstico ${curve} ${fr} Fr 100 cm`]);
+  for (const fr of [6, 5, 4]) out.push([`CDX-PIG-${fr}F`, `Catéter diagnóstico pigtail ${fr} Fr 110 cm`]);
+  const guiding = ["EBU 3.5", "JR4", "EBU 4.0", "JL4", "EBU 3.0", "JL3.5", "AL1", "EBU 3.75", "AL2", "JR3.5", "AR1", "JL4.5", "MPA", "AL0.75", "AR2", "IMA"];
+  for (const fr of [6, 7]) for (const curve of guiding) out.push([`CGU-${curve.replace(/[ .]/g, "")}-${fr}F`, `Catéter guía ${curve} ${fr} Fr`]);
+  for (const curve of guiding.slice(0, 7)) out.push([`CGU-${curve.replace(/[ .]/g, "")}-5F`, `Catéter guía ${curve} 5 Fr`]);
+  for (const length of [130, 150]) out.push([`CMC-18-${length}`, `Microcatéter coronario 1.8 Fr ${length} cm`]);
+  for (const fr of [6, 7, 5.5]) out.push([`CEX-${code(fr)}F`, `Catéter de extensión de guía ${fr} Fr`]);
+  for (const fr of [6, 7]) out.push([`CAS-${fr}F`, `Catéter de aspiración de trombos ${fr} Fr`]);
+  for (const fr of [5, 6]) out.push([`CDX-RAD-${fr}F`, `Catéter diagnóstico radial universal ${fr} Fr 110 cm`]);
+  for (const curve of diagnostic.slice(0, 6)) out.push([`CDX-${curve.replace(".", "")}-4F`, `Catéter diagnóstico ${curve} 4 Fr 100 cm`]);
+  for (const curve of ["JR4", "JL4", "MPA"]) out.push([`CDX-${curve}-6F-125`, `Catéter diagnóstico ${curve} 6 Fr 125 cm`]);
+  for (const curve of guiding.slice(0, 6)) out.push([`CGU-${curve.replace(/[ .]/g, "")}-8F`, `Catéter guía ${curve} 8 Fr`]);
+  for (const fr of [5, 6]) out.push([`CDX-MAM-${fr}F`, `Catéter diagnóstico para mamaria ${fr} Fr 100 cm`]);
+  return out;
+}
+
+function balloons(): Draft[] {
+  const out: Draft[] = [];
+  for (const length of [15, 20, 10, 30])
+    for (const d of [2.5, 3.0, 2.0, 3.5, 2.75, 2.25, 1.5, 4.0, 3.25, 1.25]) out.push([`BSD-${code(d)}-${length}`, `Balón semidistensible ${mm(d)} × ${length} mm`]);
+  for (const length of [12, 15, 8, 20])
+    for (const d of [3.0, 3.5, 2.5, 4.0, 2.75, 3.25, 4.5, 2.25, 3.75, 2.0, 5.0]) out.push([`BND-${code(d)}-${length}`, `Balón no distensible ${mm(d)} × ${length} mm`]);
+  for (const length of [20, 15, 30]) for (const d of [3.0, 2.5, 3.5, 2.0]) out.push([`BLF-${code(d)}-${length}`, `Balón liberador de fármaco ${mm(d)} × ${length} mm`]);
+  for (const length of [10, 6, 15]) for (const d of [3.0, 2.5, 3.5]) out.push([`BCO-${code(d)}-${length}`, `Balón de corte ${mm(d)} × ${length} mm`]);
+  for (const length of [40, 80]) for (const d of [5, 4, 6]) out.push([`BPE-${code(d)}-${length}`, `Balón periférico ${mm(d)} × ${length} mm`]);
+  return out;
+}
+
+function stents(): Draft[] {
+  const out: Draft[] = [];
+  for (const length of [18, 22, 15, 26, 12, 30, 34, 38, 8])
+    for (const d of [3.0, 2.75, 3.5, 2.5, 2.25, 4.0]) out.push([`SLF-${code(d)}-${length}`, `Stent liberador de fármaco ${mm(d)} × ${length} mm`]);
+  for (const length of [15, 18, 12, 22]) for (const d of [4.5, 5.0]) out.push([`SLF-${code(d)}-${length}`, `Stent liberador de fármaco ${mm(d)} × ${length} mm`]);
+  for (const length of [15, 18, 12, 24, 9]) for (const d of [3.0, 3.5, 2.5, 4.0]) out.push([`SME-${code(d)}-${length}`, `Stent metálico ${mm(d)} × ${length} mm`]);
+  for (const length of [19, 16, 26]) for (const d of [3.5, 3.0, 4.0, 4.5]) out.push([`SRE-${code(d)}-${length}`, `Stent recubierto ${mm(d)} × ${length} mm`]);
+  for (const length of [60, 40, 80, 100]) for (const d of [7, 6, 8, 9, 10]) out.push([`SPA-${code(d)}-${length}`, `Stent periférico autoexpandible ${mm(d)} × ${length} mm`]);
+  for (const length of [27, 18, 37]) for (const d of [7, 6, 8]) out.push([`SPB-${code(d)}-${length}`, `Stent periférico expandible con balón ${mm(d)} × ${length} mm`]);
+  return out;
+}
+
+function wires(): Draft[] {
+  const out: Draft[] = [];
+  const coronary: [string, string][] = [
+    ["TS", "de trabajo punta suave"],
+    ["TI", "de trabajo punta intermedia"],
+    ["HI", "hidrofílica"],
+    ["SE", "de soporte extra"],
+    ["AT", "de alto torque"],
+    ["OT", "para oclusión total"],
+    ["PP", "de punta polimérica"],
+  ];
+  for (const length of [190, 300, 180]) for (const [c, name] of coronary) out.push([`GCO-14-${c}-${length}`, `Guía coronaria 0.014" ${name} ${length} cm`]);
+  for (const length of [150, 180, 260])
+    for (const [c, name] of [["R", "recta"], ["A", "angulada"]])
+      for (const [s, stiff] of [["", ""], ["X", " rígida"]]) out.push([`GHI-35-${c}${s}-${length}`, `Guía hidrofílica 0.035" ${name}${stiff} ${length} cm`]);
+  for (const gauge of [35, 38, 32]) for (const length of [150, 180, 260]) out.push([`GTE-${gauge}-J-${length}`, `Guía teflonada 0.0${gauge}" punta J ${length} cm`]);
+  for (const [s, name] of [["R", "rígida"], ["XR", "extra rígida"]]) out.push([`GIN-35-${s}-260`, `Guía de intercambio 0.035" ${name} 260 cm`]);
+  for (const length of [150, 200, 300]) for (const [c, name] of [["E", "estándar"], ["H", "hidrofílica"]]) out.push([`GPE-18-${c}-${length}`, `Guía periférica 0.018" ${name} ${length} cm`]);
+  out.push(["GPR-14-185", 'Guía de presión 0.014" 185 cm']);
+  for (const length of [150, 180, 260]) for (const [c, name] of [["E", "estándar"], ["H", "hidrofílica"]]) out.push([`GPE-25-${c}-${length}`, `Guía periférica 0.025" ${name} ${length} cm`]);
+  for (const length of [150, 180, 260]) out.push([`GPE-21-${length}`, `Guía periférica 0.021" ${length} cm`]);
+  return out;
+}
+
+function sheaths(): Draft[] {
+  const out: Draft[] = [];
+  for (const length of [10, 7, 16]) for (const fr of [6, 5, 7, 4]) out.push([`IRA-${fr}F-${length}`, `Introductor radial ${fr} Fr ${length} cm`]);
+  for (const length of [10, 16]) for (const fr of [6, 5, 7]) out.push([`IRH-${fr}F-${length}`, `Introductor radial hidrofílico ${fr} Fr ${length} cm`]);
+  for (const length of [11, 23]) for (const fr of [6, 7, 5, 8, 4, 9]) out.push([`IFE-${fr}F-${length}`, `Introductor femoral ${fr} Fr ${length} cm`]);
+  for (const length of [45, 90]) for (const fr of [6, 7, 5, 8]) out.push([`ILT-${fr}F-${length}`, `Introductor largo trenzado ${fr} Fr ${length} cm`]);
+  for (const fr of [4, 5]) out.push([`IPE-${fr}F-7`, `Introductor pediátrico ${fr} Fr 7 cm`]);
+  return out;
+}
+
+const GENERATORS: Record<FamilyKey, () => Draft[]> = { CAT: catheters, BAL: balloons, STE: stents, GUI: wires, INT: sheaths };
+/** Proveedor principal más frecuente por familia. */
+const MAIN_SUPPLIER: Record<FamilyKey, SupplierKey> = { CAT: "P01", BAL: "P02", STE: "P02", GUI: "P03", INT: "P01" };
+
+function buildCatalog(): Item[] {
+  // Semilla propia: el catálogo no cambia aunque cambie la simulación.
+  const R = createRng(20261216);
+  const items: Item[] = [];
+  for (const family of FAMILIES) {
+    const drafts = GENERATORS[family.key]().slice(0, family.count);
+    drafts.forEach(([ref, description], i) => {
+      const [low, high] = family.cost;
+      const cost = Math.round((low + (high - low) * Math.pow(R(), 1.4)) / 10) * 10;
+      // Las primeras de cada lista son las medidas más usadas.
+      const rank = 1 - i / drafts.length;
+      const weight = 0.08 + 2.6 * Math.pow(rank, 2.4) * (0.55 + 0.9 * R());
+      const supplier = R() < 0.72 ? MAIN_SUPPLIER[family.key] : SUPPLIERS[Math.floor(R() * SUPPLIERS.length)].key;
+      items.push({ ref, description, family: family.key, unit: "Pieza", cost, supplier, weight });
+    });
+  }
+  return items;
+}
+
+export const ITEMS: Item[] = buildCatalog();
+export const ITEM_BY_REF: Record<string, Item> = Object.fromEntries(ITEMS.map((i) => [i.ref, i]));
+
+// Calendario de la simulación.
+
+/**
+ * Fecha de trabajo de la demo. Provisional: se fija en la fecha de la presentación a DIART.
+ * Toda la historia simulada se acomoda sola alrededor de esta fecha.
+ */
+export const WORK_DATE = "2026-12-28";
+/** 13 semanas de historia antes de la fecha de trabajo. */
+export const HISTORY_DAYS = 91;
+/** Índice del día de trabajo. Los días 0 a 90 son historia. */
+export const TODAY = HISTORY_DAYS;
 export const DEFAULT_SEED = 7;
-export const PURCHASING_USER = "Rosa Gálvez";
 
 const DAY_MS = 864e5;
+const utc = (iso: string): number => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+
+/** Primer día de la simulación (UTC) para una fecha de trabajo. */
+export const startOf = (workDate: string = WORK_DATE): number => utc(workDate) - HISTORY_DAYS * DAY_MS;
+export const START = startOf();
 
 /** Fecha ISO (aaaa-mm-dd) del día `i` de la simulación. */
-export const isoDate = (i: number): string =>
-  new Date(START + i * DAY_MS).toISOString().slice(0, 10);
-
+export const isoDate = (i: number, start: number = START): string => new Date(start + i * DAY_MS).toISOString().slice(0, 10);
 /** Día de la semana del día `i` (0 = domingo). */
-export const weekday = (i: number): number => (1 + i) % 7;
+export const weekday = (i: number, start: number = START): number => new Date(start + i * DAY_MS).getUTCDay();
+/** Día del mes del día `i`. */
+export const monthDay = (i: number, start: number = START): number => new Date(start + i * DAY_MS).getUTCDate();
 
-export const pad = (n: number, width: number): string =>
-  String(n).padStart(width, "0");
-
-export const WAREHOUSES: Warehouse[] = [
-  { key: "CEN", name: "Almacén Central", shortName: "Central", kind: "central", manager: "Laura Méndez", role: "Jefa de almacén central", factor: 0, areas: [], requestDays: [] },
-  { key: "NTE", name: "Unidad Norte", shortName: "Norte", kind: "unit", manager: "Jorge Ramírez", role: "Almacenista", factor: 1.3, areas: ["URG", "CEX", "HOS", "QX", "LAB", "CUR"], requestDays: [1, 3, 5] },
-  { key: "SUR", name: "Unidad Sur", shortName: "Sur", kind: "unit", manager: "Ana Torres", role: "Almacenista", factor: 1, areas: ["URG", "CEX", "HOS", "LAB", "CUR"], requestDays: [2, 5] },
-  { key: "ORI", name: "Unidad Oriente", shortName: "Oriente", kind: "unit", manager: "Miguel Ortiz", role: "Almacenista", factor: 0.8, areas: ["URG", "CEX", "LAB", "CUR"], requestDays: [1, 4] },
-  { key: "PTE", name: "Unidad Poniente", shortName: "Poniente", kind: "unit", manager: "Sofía Navarro", role: "Almacenista", factor: 0.6, areas: ["CEX", "LAB", "CUR"], requestDays: [3, 6] },
-];
-
-export const UNITS: Warehouse[] = WAREHOUSES.filter((w) => w.kind === "unit");
-
-export const AREAS: Area[] = [
-  { key: "URG", name: "Urgencias", dayFactor: [0.8, 1, 1, 1, 1, 1, 0.8], voucherDays: [1, 3, 5] },
-  { key: "CEX", name: "Consulta externa", dayFactor: [0, 1, 1, 1, 1, 1, 0.5], voucherDays: [2, 5] },
-  { key: "HOS", name: "Hospitalización", dayFactor: [1, 1, 1, 1, 1, 1, 1], voucherDays: [1, 3, 5] },
-  { key: "QX", name: "Quirófano", dayFactor: [0, 1, 1, 1, 1, 1, 0.3], voucherDays: [1, 4] },
-  { key: "LAB", name: "Laboratorio", dayFactor: [0, 1, 1, 1, 1, 1, 0.6], voucherDays: [2, 5] },
-  { key: "CUR", name: "Curaciones", dayFactor: [0, 1, 1, 1, 1, 1, 0.6], voucherDays: [2, 5] },
-];
-
-export const SUPPLIERS: Supplier[] = [
-  { key: "P01", name: "Distribuidora Orión", leadTime: 6 },
-  { key: "P02", name: "Suministros Tláloc", leadTime: 8 },
-  { key: "P03", name: "Insumos Clínicos Andrómeda", leadTime: 10 },
-  { key: "P04", name: "Grupo Cuauhtli Laboratorio", leadTime: 12 },
-];
-
-export const CATEGORIES: Record<CategoryKey, Category> = {
-  CUR: { key: "CUR", name: "Curación", supplier: "P01", weights: { URG: 0.3, CEX: 0.1, HOS: 0.2, QX: 0.1, CUR: 0.3 } },
-  EPP: { key: "EPP", name: "Protección personal", supplier: "P02", weights: { URG: 0.25, CEX: 0.15, HOS: 0.2, QX: 0.2, LAB: 0.1, CUR: 0.1 } },
-  INY: { key: "INY", name: "Aplicación e infusión", supplier: "P03", weights: { URG: 0.35, CEX: 0.1, HOS: 0.35, QX: 0.1, CUR: 0.1 } },
-  SOL: { key: "SOL", name: "Soluciones", supplier: "P03", weights: { URG: 0.4, HOS: 0.45, QX: 0.15 } },
-  DES: { key: "DES", name: "Antisepsia y limpieza", supplier: "P02", weights: { URG: 0.2, CEX: 0.15, HOS: 0.2, QX: 0.15, LAB: 0.15, CUR: 0.15 } },
-  LAB: { key: "LAB", name: "Laboratorio y diagnóstico", supplier: "P04", weights: { LAB: 0.85, URG: 0.1, CEX: 0.05 } },
-  QUI: { key: "QUI", name: "Quirúrgico", supplier: "P01", weights: { QX: 0.6, URG: 0.3, CUR: 0.1 } },
-};
-
-const GLUCOSE: AreaWeights = { URG: 0.3, HOS: 0.3, CEX: 0.3, LAB: 0.1 };
-const RESPIRATORY: AreaWeights = { URG: 0.6, CEX: 0.4 };
-
-// [clave, nombre, unidad, empaque, costo, vida útil (meses), consumo base, estacional, pesos propios]
-type ItemRow = [string, string, string, number, number, number, number, number?, AreaWeights?];
-
-const ITEM_ROWS: ItemRow[] = [
-  ["CUR-001", "Gasa estéril 10 × 10 cm (sobre con 2)", "sobre", 100, 2.8, 36, 18],
-  ["CUR-002", "Venda elástica 10 cm", "pieza", 12, 14.5, 60, 2.5],
-  ["CUR-003", "Cinta microporosa 2.5 cm", "rollo", 12, 18.9, 36, 2],
-  ["CUR-004", "Apósito transparente 6 × 7 cm", "pieza", 50, 9.6, 36, 5],
-  ["CUR-005", "Algodón plisado 300 g", "paquete", 10, 62, 60, 0.6],
-  ["EPP-001", "Guante de nitrilo talla M (caja con 100)", "caja", 10, 185, 36, 1.6],
-  ["EPP-002", "Guante de nitrilo talla G (caja con 100)", "caja", 10, 185, 36, 1],
-  ["EPP-003", "Cubrebocas tricapa (caja con 50)", "caja", 20, 45, 36, 1.2, 1],
-  ["EPP-004", "Respirador N95", "pieza", 20, 28, 36, 3, 1],
-  ["EPP-005", "Bata desechable", "pieza", 50, 22, 60, 6],
-  ["EPP-006", "Gorro desechable (paquete con 100)", "paquete", 10, 75, 60, 0.4],
-  ["INY-001", "Jeringa 5 ml con aguja 21G", "pieza", 100, 3.2, 60, 30],
-  ["INY-002", "Jeringa 10 ml con aguja 21G", "pieza", 100, 4.1, 60, 14],
-  ["INY-003", "Jeringa para insulina 1 ml", "pieza", 100, 2.9, 60, 10],
-  ["INY-004", "Catéter intravenoso 22G", "pieza", 50, 16.8, 48, 6],
-  ["INY-005", "Equipo de venoclisis", "pieza", 50, 19.5, 48, 6],
-  ["INY-006", "Llave de tres vías", "pieza", 50, 11.2, 48, 3],
-  ["SOL-001", "Solución salina 0.9 % 1000 ml", "bolsa", 12, 38, 24, 8],
-  ["SOL-002", "Solución Hartmann 1000 ml", "bolsa", 12, 41, 24, 4],
-  ["SOL-003", "Solución glucosada 5 % 500 ml", "bolsa", 24, 29.5, 24, 3],
-  ["SOL-004", "Agua inyectable 10 ml", "ampolleta", 100, 3.5, 36, 12],
-  ["DES-001", "Alcohol etílico 70 % 1 l", "frasco", 12, 54, 24, 1.2],
-  ["DES-002", "Gel antibacterial 1 l", "frasco", 12, 69, 24, 1.5],
-  ["DES-003", "Clorhexidina 2 % 500 ml", "frasco", 12, 96, 18, 0.5],
-  ["DES-004", "Yodopovidona 10 % 120 ml", "frasco", 24, 38, 18, 0.7],
-  ["DES-005", "Toallitas desinfectantes (bote con 100)", "bote", 12, 115, 24, 0.8],
-  ["LAB-001", "Tubo tapa roja 6 ml (caja con 100)", "caja", 10, 320, 18, 0.35],
-  ["LAB-002", "Tubo tapa lila EDTA 4 ml (caja con 100)", "caja", 10, 340, 18, 0.3],
-  ["LAB-003", "Tira reactiva de glucosa (frasco con 50)", "frasco", 10, 210, 12, 0.6, 0, GLUCOSE],
-  ["LAB-004", "Lanceta estéril (caja con 100)", "caja", 10, 98, 36, 0.4, 0, GLUCOSE],
-  ["LAB-005", "Prueba rápida de antígeno respiratorio", "pieza", 25, 95, 12, 3, 1, RESPIRATORY],
-  ["QUI-001", "Sutura nylon 3-0", "sobre", 12, 32, 60, 2],
-  ["QUI-002", "Sutura absorbible 2-0", "sobre", 12, 58, 48, 1.2],
-  ["QUI-003", "Hoja de bisturí #15", "pieza", 100, 4.8, 60, 3],
-  ["QUI-004", "Campo quirúrgico estéril", "pieza", 50, 26, 60, 2.5],
-  ["QUI-005", "Sonda Foley 16 Fr", "pieza", 10, 34, 48, 0.6],
-];
-
-export const ITEMS: Item[] = ITEM_ROWS.map(
-  ([sku, name, unit, pack, cost, shelfLifeMonths, rate, seasonal, weights]) => {
-    const category = sku.slice(0, 3) as CategoryKey;
-    return {
-      sku,
-      name,
-      unit,
-      pack,
-      cost,
-      shelfLifeMonths,
-      rate,
-      seasonal: !!seasonal,
-      category,
-      supplier: CATEGORIES[category].supplier,
-      weights: weights ?? CATEGORIES[category].weights,
-    };
-  },
-);
-
-export const ITEM_BY_SKU: Record<string, Item> = Object.fromEntries(
-  ITEMS.map((item) => [item.sku, item]),
-);
-export const WAREHOUSE_BY_KEY = Object.fromEntries(
-  WAREHOUSES.map((w) => [w.key, w]),
-) as Record<WarehouseKey, Warehouse>;
-export const AREA_BY_KEY = Object.fromEntries(
-  AREAS.map((a) => [a.key, a]),
-) as Record<AreaKey, Area>;
-export const SUPPLIER_BY_KEY = Object.fromEntries(
-  SUPPLIERS.map((s) => [s.key, s]),
-) as Record<SupplierKey, Supplier>;
-
-/** Factor de actividad promedio del área en la semana. */
-export const averageDayFactor = (area: AreaKey): number =>
-  AREA_BY_KEY[area].dayFactor.reduce((x, y) => x + y, 0) / 7;
-
-/** Consumo diario esperado de un insumo en un almacén (0 en el central). */
-export const expectedDailyUse = (warehouse: Warehouse, item: Item): number =>
-  warehouse.kind === "unit"
-    ? item.rate *
-      warehouse.factor *
-      warehouse.areas.reduce(
-        (total, area) => total + (item.weights[area] || 0) * averageDayFactor(area),
-        0,
-      )
-    : 0;
+export const pad = (n: number, width: number): string => String(n).padStart(width, "0");

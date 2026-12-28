@@ -15,10 +15,10 @@ export default function NotFound() {
         <EmptyState
           icon={Compass}
           title="Esta página no existe"
-          description="Puede que el enlace esté incompleto. Desde el Inicio de Dirección llegas a toda la red."
+          description="Puede que el enlace esté incompleto. Desde el Inicio de Gerencia llegas a toda la red."
           action={
             <Button asChild size="lg">
-              <Link href={screenHref("direccion", "inicio")}>Ir al Inicio de Dirección</Link>
+              <Link href={screenHref("gerencia", "inicio")}>Ir al Inicio de Gerencia</Link>
             </Button>
           }
         />

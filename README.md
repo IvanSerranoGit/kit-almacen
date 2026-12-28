@@ -1,10 +1,12 @@
-# Control de almacenes · demo
+# Inventarios DIART · demo
 
-Demo navegable de un sistema de control de almacenes para una red clínica: un Almacén Central y cuatro unidades (Norte, Sur, Oriente y Poniente), 36 insumos, 6 áreas de consumo y 4 proveedores.
+Demo navegable de la aplicación de inventarios médicos de DIART: CEDIS DIART y siete sedes (León, Texcoco, Tlaxcala, Pachuca, Azura Satélite, Azaura Durango y Marina), 420 referencias de hemodinamia en 5 familias y 5 perfiles que eligen su sede.
 
-Responde tres preguntas: **cuánto se usa, dónde se usó y cuándo hay que comprar**. Trabaja con datos simulados (13 semanas, día de trabajo: sábado 12 de diciembre de 2026) y permite capturar movimientos en vivo. Exporta a Excel y TXT para cargar en ALPHA ERP.
+Muestra **existencias por sede, lote y caducidad**, lo que está por vencer y la historia de cada pieza, con el surtido de CEDIS a las sedes. Trabaja con datos simulados (13 semanas; fecha de trabajo provisional: lunes 28 de diciembre de 2026) y permite capturar movimientos en vivo.
 
-No hay servidor ni base de datos: lo que se captura se guarda en el navegador y se borra con «Restablecer la demo», en el selector de espacio.
+No hay servidor ni base de datos: lo que se captura y lo que se configura se guarda en el navegador y se borra con «Restablecer la demo».
+
+Se construye por bloques (`docs/03-fases.md`) en la rama `diart`. Va terminado el bloque 1: datos maestros, motor, perfiles con sede, Inicio de cada perfil, Sedes y Configuración. Las demás pantallas dicen en qué bloque llegan. El kit genérico anterior sigue publicado desde la rama `desarrollo`.
 
 ## Cómo correrla
 
@@ -31,35 +33,25 @@ node qa/servidor.mjs   # http://127.0.0.1:4173
 | `npm test` | Pruebas del motor, del almacenamiento y de la exportación (Vitest) |
 | `npm run typecheck` | Revisión de tipos |
 | `npm run lint` | ESLint |
-| `node qa/fase-6.mjs` | Revisión final con Playwright; requiere `out/` servido en el puerto 4173 |
+| `node qa/bloque-1.mjs` | Revisión del bloque 1 con Playwright; requiere `out/` servido en el puerto 4173 |
 
 ## Cómo presentarla
 
-Abre la guía con el botón «?» y elige **Iniciar el recorrido guiado**: son 8 pasos, unos 10 minutos.
-
-1. Dirección › Inicio: el estado de la red.
-2. Unidad Oriente › Pedir al central: enviar la requisición sugerida.
-3. Almacén Central › Surtir requisiciones.
-4. Unidad Norte › Recibir envíos, con una diferencia.
-5. Unidad Norte › Entregar a áreas.
-6. Unidad Poniente › Conteo y bajas.
-7. Almacén Central › Compras: generar órdenes y recibir la de hoy.
-8. Dirección › Exportar a ALPHA: descargar el Excel de 14 hojas.
-
-Al terminar, restablece la demo. Cada registro se puede deshacer desde su aviso o con ⌘K › «Deshacer».
+El recorrido guiado de 11 pasos se construye en el bloque 9. Por ahora: abre Gerencia › Inicio, entra a una sede desde «Estado por sede», cambia de perfil con el selector de arriba a la izquierda y muestra en Sedes y Configuración cómo se cambia lo que DIART todavía no confirma. La guía («?») lista esos pendientes.
 
 ## Estructura
 
 ```
-src/lib/engine/        motor determinístico (semilla 7): datos, simulación, cálculos y exportación
+src/lib/engine/        motor determinístico (semilla 7): datos maestros, simulación y cálculos
 src/lib/store.ts       operaciones capturadas (localStorage), deshacer y restablecer
-src/app/(app)/[rol]/   rutas por espacio y pantalla
+src/lib/config-store.ts valores «Por confirmar» editables
+src/app/(app)/[rol]/   rutas por espacio (perfil + sede) y pantalla
 src/components/app/    componentes propios
 src/components/screens pantallas
 src/components/ui/     shadcn/ui
-qa/                    revisiones con Playwright y capturas por fase
-docs/                  producto, diseño y plan de fases
-referencia/            demo anterior (solo referencia funcional)
+qa/                    revisiones con Playwright y capturas por bloque
+docs/                  producto, diseño, plan por bloques e indicaciones de DIART
+referencia/            Excel de DIART y demo anterior
 ```
 
 `/design/` muestra los componentes y tokens del sistema de diseño.

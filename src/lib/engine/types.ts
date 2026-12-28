@@ -1,16 +1,30 @@
-import type { AreaKey, SupplierKey, WarehouseKey } from "./data";
+import type { ConnectivityKey, FamilyKey, FlowKey, SiteKey, SupplierKey, WarehouseKey } from "./data";
 
 /**
- * Tipos de movimiento del kardex.
- * INI inventario inicial · ENT recepción de compra · ENV envío a unidad ·
- * RCU recepción de envío · DIF diferencia en recepción (informativa) ·
- * SAL entrega a área · AJE ajuste de entrada · AJS ajuste de salida.
+ * Tipos de movimiento del kardex. Todos llevan sede, almacén, referencia, lote, caducidad y cantidad.
+ * INI carga inicial · ENT recepción de compra · TRS salida por transferencia ·
+ * REC recepción de transferencia · REM remisión por procedimiento · SAL salida ·
+ * AJE ajuste de entrada · AJS ajuste de salida · BAJ baja de vencido.
  */
-export type MovementType = "INI" | "ENT" | "ENV" | "RCU" | "DIF" | "SAL" | "AJE" | "AJS";
+export type MovementType = "INI" | "ENT" | "TRS" | "REC" | "REM" | "SAL" | "AJE" | "AJS" | "BAJ";
 
+/** Un lote de una referencia: una sola caducidad y el costo con que entró. */
 export interface Lot {
+  ref: string;
   lot: string;
   /** Día de caducidad (índice de día de la simulación). */
+  expiry: number;
+  /** Costo unitario de entrada, para poder valuar con cualquier método. */
+  cost: number;
+  /** Día en que entró por primera vez a la red. */
+  entryDay: number;
+  /** Piezas que entraron con el lote (carga inicial y compras). */
+  entered: number;
+}
+
+/** Piezas de un lote en un almacén. */
+export interface LotStock {
+  lot: string;
   expiry: number;
   qty: number;
   cost: number;
@@ -21,119 +35,242 @@ export interface Movement {
   day: number;
   /** Minutos desde la medianoche. */
   minute: number;
+  /** Documento que agrupa los renglones. */
   folio: string;
   type: MovementType;
-  concept: string;
-  sku: string;
+  site: SiteKey;
   warehouse: WarehouseKey;
-  qty: number;
+  ref: string;
   lot: string;
   expiry: number;
+  /** Siempre positiva; el sentido lo da el tipo. */
+  qty: number;
   cost: number;
-  /** Existencia del insumo en el almacén después del movimiento. */
+  /** Piezas de la referencia en el almacén después del movimiento. */
   balance: number;
+  /** Piezas del lote en el almacén después del movimiento. */
+  lotBalance: number;
   user: string;
-  area?: AreaKey;
-  dest?: WarehouseKey;
-  ref?: string;
-  supplier?: SupplierKey;
-  purchaseOrder?: string;
-  note?: string;
+  /** Documento que lo originó (transferencia, orden de compra, solicitud de ajuste…). */
+  source?: string;
+  /** Sede de la contraparte en transferencias y recepciones. */
+  counterpart?: SiteKey;
   /** Verdadero si se capturó en la demo (no viene de la simulación). */
   captured?: boolean;
 }
 
-/** P pendiente · S surtida · X surtida parcial. */
-export type RequisitionStatus = "P" | "S" | "X";
-/** T en tránsito · R recibido. */
-export type TransitStatus = "T" | "R";
+interface DocumentBase {
+  folio: string;
+  day: number;
+  minute: number;
+  user: string;
+  captured?: boolean;
+}
 
 export interface QtyLine {
-  sku: string;
+  ref: string;
   qty: number;
 }
 
-export interface RequisitionLine extends QtyLine {
-  supplied: number;
-}
-
-export interface Requisition {
-  folio: string;
-  warehouse: WarehouseKey;
-  day: number;
-  minute: number;
-  user: string;
-  note?: string;
-  lines: RequisitionLine[];
-  status: RequisitionStatus;
-  captured?: boolean;
-  shipment?: string;
-  suppliedDay?: number;
-  suppliedMinute?: number;
-  suppliedBy?: string;
-}
-
-export interface ShipmentLine extends QtyLine {
-  lots: Lot[];
-  received?: number;
-}
-
-export interface Shipment {
-  folio: string;
-  requisition: string;
-  dest: WarehouseKey;
-  day: number;
-  minute: number;
-  user: string;
-  lines: ShipmentLine[];
-  status: TransitStatus;
-  arrivalDay: number;
-  captured?: boolean;
-  receivedDay?: number;
-  receivedMinute?: number;
-  receivedBy?: string;
-  receiptFolio?: string;
-}
-
-export interface PurchaseOrderLine extends QtyLine {
+/** Renglón con lote: lo que realmente se movió. */
+export interface LotLine extends QtyLine {
+  lot: string;
+  expiry: number;
   cost: number;
 }
 
-export interface PurchaseOrder {
-  folio: string;
+/** Sello de un paso del proceso: quién y cuándo. */
+export interface Stamp {
   day: number;
   minute: number;
-  supplier: SupplierKey;
-  /** Día prometido de entrega. */
-  etaDay: number;
-  /** Día real de llegada (solo órdenes simuladas). */
-  arrivalDay?: number;
-  lines: PurchaseOrderLine[];
-  status: TransitStatus;
   user: string;
-  captured?: boolean;
-  receivedDay?: number;
 }
 
-export interface Count {
+/**
+ * Estados del requerimiento ERP, en el orden del proceso.
+ * Hoy surtir y enviar son un solo paso, así que "supplying" y "supplied" no se detienen.
+ */
+export type RequirementStatus = "registered" | "authorized" | "supplying" | "partial" | "supplied" | "transit" | "received" | "closed";
+
+export interface RequirementLine extends QtyLine {
+  supplied: number;
+}
+
+/** Requerimiento generado en ALPHA ERP (el folio es el de ALPHA); la app lo registra y le da seguimiento. */
+export interface Requirement extends DocumentBase {
+  site: SiteKey;
+  origin: "manual" | "import";
+  lines: RequirementLine[];
+  status: RequirementStatus;
+  authorized?: Stamp;
+  supply?: string;
+  transfer?: string;
+  /** Verdadero si CEDIS no pudo surtir todo. */
+  partial?: boolean;
+  closedDay?: number;
+}
+
+export interface DocumentRef {
+  type: "requirement" | "issue";
   folio: string;
-  warehouse: WarehouseKey;
-  day: number;
-  minute: number;
-  user: string;
+}
+
+export interface SupplyLine {
+  ref: string;
+  requested: number;
+  supplied: number;
+}
+
+/** Surtido en CEDIS: de qué documentos sale y qué transferencia genera. */
+export interface Supply extends DocumentBase {
+  dest: SiteKey;
+  sources: DocumentRef[];
+  transfer: string;
+  lines: SupplyLine[];
+  /** Motivo cuando no se surtió completo. */
+  reason?: string;
+}
+
+/** En tránsito · recibida · recibida con una diferencia por aclarar. */
+export type TransferStatus = "transit" | "received" | "difference";
+
+export interface TransferLine extends LotLine {
+  received?: number;
+}
+
+export interface Transfer extends DocumentBase {
+  origin: SiteKey;
+  dest: SiteKey;
+  /** Surtido de CEDIS, o traspaso directo entre sedes. */
+  kind: "supply" | "direct";
+  supply?: string;
+  lines: TransferLine[];
+  status: TransferStatus;
+  /** Día estimado de llegada. */
+  arrivalDay: number;
+  reception?: string;
+}
+
+export interface Reception extends DocumentBase {
+  site: SiteKey;
+  transfer: string;
+  difference?: string;
+}
+
+/** Lo que salió del origen y no llegó: no pertenece a ninguna sede hasta que se aclara. */
+export interface Difference extends DocumentBase {
+  site: SiteKey;
+  transfer: string;
+  reception: string;
+  lines: LotLine[];
+  status: "open" | "resolved";
+  /** Cómo se aclaró: apareció en el origen (ajuste de entrada) o se dio por perdida. */
+  resolution?: "found" | "loss";
+  resolved?: Stamp;
+  adjustment?: string;
+}
+
+/**
+ * Consumo en la sede. En las sedes de remisión, cada remisión pide su reposición a CEDIS;
+ * en las de transferencia es una salida que no genera reposición.
+ */
+export interface Issue extends DocumentBase {
+  kind: "remission" | "issue";
+  site: SiteKey;
+  /** Folio del procedimiento, sin datos de pacientes. */
+  procedure: string;
+  service: string;
+  lines: LotLine[];
+  /** Solo remisiones: pendiente de reposición · reposición en tránsito · repuesta. */
+  status?: "pending" | "transit" | "replenished";
+  transfer?: string;
+}
+
+export interface CountLine {
+  ref: string;
+  lot: string;
+  expiry: number;
+  system: number;
   counted: number;
-  differences: number;
-  value: number;
-  captured?: boolean;
+  cost: number;
 }
 
-/** Lo que un área pidió y no se pudo entregar. */
-export interface Shortage {
-  day: number;
+export interface Count extends DocumentBase {
+  site: SiteKey;
   warehouse: WarehouseKey;
-  area: AreaKey;
-  sku: string;
-  qty: number;
+  scope: "total" | FamilyKey;
+  /** Lotes contados. */
+  counted: number;
+  /** Solo los renglones con diferencia. */
+  differences: CountLine[];
+  adjustment?: string;
+}
+
+export type AdjustmentKind = "count" | "writeoff" | "difference";
+export type ApprovalStatus = "pending" | "approved" | "rejected";
+
+export interface AdjustmentLine {
+  ref: string;
+  lot: string;
+  expiry: number;
+  cost: number;
+  /** Piezas que suma (positivo) o resta (negativo). */
+  delta: number;
+}
+
+/** Solicitud de ajuste: la existencia no cambia hasta que se aprueba. */
+export interface Adjustment extends DocumentBase {
+  kind: AdjustmentKind;
+  site: SiteKey;
+  warehouse: WarehouseKey;
+  /** Conteo, lote o diferencia que la originó. */
+  source: string;
+  lines: AdjustmentLine[];
+  reason: string;
+  evidence?: string;
+  status: ApprovalStatus;
+  decided?: Stamp;
+}
+
+/** Carga inicial de existencias: no es válida sin archivo, fecha de conteo, responsable y método. */
+export interface InitialLoad extends DocumentBase {
+  site: SiteKey;
+  file: string;
+  countDay: number;
+  responsible: string;
+  method: string;
+  inserted: number;
+  updated: number;
+  rejected: number;
+  pieces: number;
+  status: "review" | "authorized" | "rejected";
+  decided?: Stamp;
+}
+
+/** Bitácora de autorizaciones: quién decidió qué y cuándo. */
+export interface Authorization extends Stamp {
+  document: string;
+  type: "requirement" | "adjustment" | "initial-load";
+  decision: "approved" | "rejected";
+}
+
+/** Requisición de compra del almacén (etapa 2). */
+export interface PurchaseRequisition extends DocumentBase {
+  supplier: SupplierKey;
+  lines: QtyLine[];
+  status: "open" | "ordered" | "received";
+  order?: string;
+}
+
+/** Orden de compra emitida por Compras en ALPHA (el folio es el de ALPHA); la app solo la relaciona (etapa 2). */
+export interface PurchaseOrder extends DocumentBase {
+  supplier: SupplierKey;
+  requisition: string;
+  lines: (QtyLine & { cost: number })[];
+  status: "transit" | "received";
+  etaDay: number;
+  receivedDay?: number;
+  receipt?: string;
 }
 
 interface OperationBase {
@@ -144,139 +281,130 @@ interface OperationBase {
   user: string;
 }
 
+/** Lote elegido a mano; si no se indica, el sistema toma el que caduca primero. */
+export type PickLine = QtyLine & { lot?: string };
+
+/**
+ * Operaciones capturadas en la demo.
+ * REQ registrar requerimiento ERP · AUT autorizarlo · SURT surtir y enviar ·
+ * RCP recibir una transferencia · CON remisión o salida por procedimiento.
+ */
 export type Operation =
-  | (OperationBase & { kind: "REQ"; warehouse: WarehouseKey; lines: QtyLine[]; note?: string })
-  | (OperationBase & { kind: "SURT"; requisition: string; lines: QtyLine[] })
-  | (OperationBase & { kind: "RCU"; shipment: string; lines: QtyLine[] })
-  | (OperationBase & { kind: "SAL"; warehouse: WarehouseKey; area: AreaKey; lines: QtyLine[]; note?: string })
-  | (OperationBase & { kind: "CONTEO"; warehouse: WarehouseKey; lines: QtyLine[] })
-  | (OperationBase & { kind: "BAJA"; warehouse: WarehouseKey; sku: string; lot: string })
-  | (OperationBase & { kind: "OC"; supplier: SupplierKey; lines: { sku: string; qty: number; cost?: number }[] })
-  | (OperationBase & { kind: "REC"; purchaseOrder: string; lots: { lot: string; expiry: number }[] });
+  | (OperationBase & { kind: "REQ"; site: SiteKey; folio: string; lines: QtyLine[]; origin?: "manual" | "import" })
+  | (OperationBase & { kind: "AUT"; requirement: string })
+  | (OperationBase & { kind: "SURT"; source: DocumentRef; lines: PickLine[]; reason?: string })
+  | (OperationBase & { kind: "RCP"; transfer: string; lines: (QtyLine & { lot: string })[] })
+  | (OperationBase & { kind: "CON"; site: SiteKey; /** Remisión (pide reposición) o salida, según el flujo de la sede al capturar. */ remission: boolean; procedure: string; lines: PickLine[] });
 
 export type OperationKind = Operation["kind"];
 
 export interface SimState {
   movements: Movement[];
-  /** Lotes por `almacén|clave`, ordenados por caducidad. */
-  lots: Map<string, Lot[]>;
-  purchaseOrders: PurchaseOrder[];
-  requisitions: Requisition[];
-  shipments: Shipment[];
+  /** Lotes conocidos, por `referencia|lote`. */
+  lots: Map<string, Lot>;
+  /** Existencia por `almacén|referencia`, del lote que caduca primero al último. */
+  stock: Map<string, LotStock[]>;
+  requirements: Requirement[];
+  supplies: Supply[];
+  transfers: Transfer[];
+  receptions: Reception[];
+  differences: Difference[];
+  issues: Issue[];
   counts: Count[];
-  shortages: Shortage[];
+  adjustments: Adjustment[];
+  initialLoads: InitialLoad[];
+  authorizations: Authorization[];
+  purchaseRequisitions: PurchaseRequisition[];
+  purchaseOrders: PurchaseOrder[];
   /** Operaciones capturadas que no procedieron (por ejemplo, sin existencia). */
   rejected: Operation[];
   /** Cuántos movimientos vienen de la simulación. */
   simulatedCount: number;
-  /** Existencia total, incluidos lotes vencidos. */
-  total(warehouse: WarehouseKey, sku: string): number;
-  /** Existencia utilizable (sin lotes vencidos) al día indicado. */
-  usable(warehouse: WarehouseKey, sku: string, day: number): number;
-  /** Consumo diario de una unidad (promedio de 28 días anteriores a `day`). */
-  dailyUse(warehouse: WarehouseKey, sku: string, day: number): number;
-  /** Consumo diario de la red (suma de las 4 unidades). */
-  networkDailyUse(sku: string, day: number): number;
-  /** Piezas en órdenes de compra en tránsito. */
-  onOrder(sku: string): number;
-  /** Piezas en envíos en tránsito, opcionalmente hacia un destino. */
-  inTransit(sku: string, dest?: WarehouseKey): number;
-  /** Piezas en requisiciones pendientes de una unidad. */
-  requested(sku: string, warehouse: WarehouseKey): number;
-  lotsOf(warehouse: WarehouseKey, sku: string): Lot[];
+  /** Piezas de una referencia en una sede, incluidos lotes vencidos. */
+  total(site: SiteKey, ref: string): number;
+  /** Piezas utilizables (sin lotes vencidos) al día indicado. */
+  usable(site: SiteKey, ref: string, day: number): number;
+  /** Lotes con existencia de una referencia en una sede. */
+  lotsOf(site: SiteKey, ref: string): LotStock[];
+  /** Piezas en tránsito, opcionalmente hacia una sede (no suman a ninguna). */
+  inTransit(ref: string, dest?: SiteKey): number;
 }
 
 export interface BuildOptions {
   seed?: number;
-  safetyDays?: number;
+  /** Fecha de trabajo (aaaa-mm-dd). */
+  workDate?: string;
+}
+
+export type ValuationKey = "average" | "last";
+
+export interface SiteSettings {
+  flow: FlowKey | null;
+  connectivity: ConnectivityKey;
+  cutoffDay: number;
 }
 
 /**
- * Estados de un insumo en un almacén.
- * ago agotado · ped por pedir · cam en camino · com comprar ·
- * ok suficiente · exc exceso · na sin uso.
+ * Valores que DIART todavía no confirma. Se cambian desde la interfaz,
+ * nunca quedan fijos en el código que los usa.
  */
-export type StockStatus = "ago" | "ped" | "cam" | "com" | "ok" | "exc" | "na";
-
-export interface NetworkRow {
-  sku: string;
-  /** Consumo diario de la red. */
-  dailyUse: number;
-  /** Existencia utilizable de los 5 almacenes + envíos en tránsito. */
-  position: number;
-  /** Órdenes de compra en tránsito. */
-  onOrder: number;
-  reorderPoint: number;
-  max: number;
-  leadTime: number;
-  supplier: SupplierKey;
-  /** Sugerido de compra (solo si hay que comprar). */
-  suggestedQty?: number;
-  amount?: number;
-  /** Días que alcanza la posición (solo si hay que comprar). */
-  coverDays?: number;
-  /** Días hasta tocar el reorden (solo próximas compras, ≤ 14). */
-  daysToReorder?: number;
-}
-
-export interface StockRow {
-  warehouse: WarehouseKey;
-  sku: string;
-  total: number;
-  usable: number;
-  dailyUse: number;
-  /** Días que alcanza la existencia utilizable. */
-  coverDays: number;
-  reorderPoint: number;
-  max: number;
-  /** Pendiente por llegar (órdenes, envíos o requisiciones). */
-  pending: number;
-  value: number;
-  status: StockStatus;
-}
-
-export interface RequestSuggestion {
-  sku: string;
-  usable: number;
-  pending: number;
-  dailyUse: number;
-  reorderPoint: number;
-  max: number;
-  qty: number;
+export interface Config {
+  /** Días de aviso de caducidad, de menor a mayor. */
+  expiryRanges: number[];
+  valuation: ValuationKey;
+  sites: Record<SiteKey, SiteSettings>;
 }
 
 export interface LotRow {
+  site: SiteKey;
   warehouse: WarehouseKey;
-  sku: string;
+  ref: string;
   lot: string;
   expiry: number;
   /** Días para caducar (negativo si ya venció). */
   daysLeft: number;
   qty: number;
-  value: number;
+  cost: number;
+  /** Límite del rango de aviso en que cae; 0 si ya venció; null si está fuera de los rangos. */
+  range: number | null;
+}
+
+export interface SiteSummary {
+  site: SiteKey;
+  /** Piezas en existencia. */
+  pieces: number;
+  /** Referencias con existencia. */
+  refs: number;
+  lots: number;
+  /** Piezas consumidas (remisiones y salidas) en los últimos 30 días. */
+  used30: number;
+  /** Lotes vencidos. */
+  expired: number;
+  /** Lotes dentro del primer rango de aviso. */
+  expiring: number;
 }
 
 export interface Calc {
-  /** Cálculo de red por insumo. */
-  network: Record<string, NetworkRow>;
-  /** Estado por `almacén|clave`. */
-  stock: Record<string, StockRow>;
-  /** Compras sugeridas, de la más urgente a la menos urgente. */
-  purchaseSuggestions: (NetworkRow & { suggestedQty: number; amount: number; coverDays: number })[];
-  /** Calendario de compras de los próximos 14 días. */
-  upcomingPurchases: (NetworkRow & { daysToReorder: number })[];
   /** Lotes con existencia, del que caduca antes al que caduca después. */
   lots: LotRow[];
-  /** Sugerido para pedir al central, por unidad. */
-  requestSuggestions: Partial<Record<WarehouseKey, RequestSuggestion[]>>;
+  /** Lotes vencidos y por rango de aviso (cada rango excluye a los anteriores). */
+  expiry: { expired: LotRow[]; ranges: { limit: number; lots: LotRow[] }[] };
+  sites: Record<SiteKey, SiteSummary>;
+  /** Piezas por familia en toda la red. */
+  families: Record<FamilyKey, number>;
+  /** Consumo semanal en piezas por sede: 13 semanas, de la más antigua a la más reciente. */
+  weekly: { startDay: number; bySite: Record<SiteKey, number> }[];
   kpi: {
-    /** Valor del inventario de la red. */
-    inventoryValue: number;
-    /** Importe de las compras sugeridas. */
-    suggestedAmount: number;
-    /** Nivel de servicio de los últimos 30 días (0 a 1). */
-    serviceLevel: number;
+    pieces: number;
+    refs: number;
+    /** Piezas en transferencias en tránsito. */
+    inTransit: number;
+    used30: number;
+    /** Consumo de los 30 días anteriores a esos 30. */
+    usedPrevious30: number;
   };
-  /** Valor entregado a áreas entre dos días (inclusive), con filtro opcional. */
-  deliveredValue(fromDay: number, toDay: number, filter?: (m: Movement) => boolean): number;
+  /** Costo unitario de una referencia con el método de valuación elegido. */
+  unitCost(ref: string): number;
+  /** Valor de las existencias de una sede, o de toda la red. */
+  value(site?: SiteKey): number;
 }

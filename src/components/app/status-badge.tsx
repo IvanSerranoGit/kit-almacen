@@ -1,53 +1,53 @@
 import { cn } from "@/lib/utils";
-import type { RequisitionStatus, StockStatus, TransitStatus } from "@/lib/engine";
+import type { ApprovalStatus, Issue, RequirementStatus, TransferStatus } from "@/lib/engine";
 
 export type StatusTone = "danger" | "warning" | "info" | "success" | "neutral";
 
 /**
- * Mapa único de estados (docs/04-plan.md §3.1). Es la única fuente de color
- * de estado de la app: el color nunca va solo, siempre con su texto.
+ * Mapa único de estados. Es la única fuente de color de estado de la app:
+ * el color nunca va solo, siempre con su texto.
  */
 export const STATUS = {
-  agotado: { label: "Agotado", tone: "danger" },
   vencido: { label: "Vencido", tone: "danger" },
-  "por-pedir": { label: "Por pedir", tone: "warning" },
-  comprar: { label: "Comprar", tone: "warning" },
-  pendiente: { label: "Pendiente", tone: "warning" },
-  "surtida-parcial": { label: "Surtida parcial", tone: "warning" },
+  rechazado: { label: "Rechazado", tone: "danger" },
+  "con-diferencia": { label: "Con diferencia", tone: "danger" },
   "por-vencer": { label: "Por vencer", tone: "warning" },
-  "en-camino": { label: "En camino", tone: "info" },
+  registrado: { label: "Registrado", tone: "warning" },
+  "por-autorizar": { label: "Por autorizar", tone: "warning" },
+  "en-revision": { label: "En revisión", tone: "warning" },
+  "surtido-parcial": { label: "Surtido parcial", tone: "warning" },
+  pendiente: { label: "Pendiente de reposición", tone: "warning" },
+  autorizado: { label: "Autorizado", tone: "info" },
+  "en-surtido": { label: "En surtido", tone: "info" },
   "en-transito": { label: "En tránsito", tone: "info" },
-  suficiente: { label: "Suficiente", tone: "success" },
-  surtida: { label: "Surtida", tone: "success" },
+  surtido: { label: "Surtido", tone: "success" },
   recibido: { label: "Recibido", tone: "success" },
-  exceso: { label: "Exceso", tone: "neutral" },
-  "sin-uso": { label: "Sin uso", tone: "neutral" },
+  repuesta: { label: "Repuesta", tone: "success" },
+  aprobado: { label: "Aprobado", tone: "success" },
+  "al-dia": { label: "Al día", tone: "success" },
+  cerrado: { label: "Cerrado", tone: "neutral" },
 } as const satisfies Record<string, { label: string; tone: StatusTone }>;
 
 export type StatusKey = keyof typeof STATUS;
 
-const STOCK_STATUS: Record<StockStatus, StatusKey> = {
-  ago: "agotado",
-  ped: "por-pedir",
-  cam: "en-camino",
-  com: "comprar",
-  ok: "suficiente",
-  exc: "exceso",
-  na: "sin-uso",
+const REQUIREMENT_STATUS: Record<RequirementStatus, StatusKey> = {
+  registered: "registrado",
+  authorized: "autorizado",
+  supplying: "en-surtido",
+  partial: "surtido-parcial",
+  supplied: "surtido",
+  transit: "en-transito",
+  received: "recibido",
+  closed: "cerrado",
 };
-const REQUISITION_STATUS: Record<RequisitionStatus, StatusKey> = {
-  P: "pendiente",
-  S: "surtida",
-  X: "surtida-parcial",
-};
-const TRANSIT_STATUS: Record<TransitStatus, StatusKey> = {
-  T: "en-transito",
-  R: "recibido",
-};
+const TRANSFER_STATUS: Record<TransferStatus, StatusKey> = { transit: "en-transito", received: "recibido", difference: "con-diferencia" };
+const ISSUE_STATUS: Record<NonNullable<Issue["status"]>, StatusKey> = { pending: "pendiente", transit: "en-transito", replenished: "repuesta" };
+const APPROVAL_STATUS: Record<ApprovalStatus, StatusKey> = { pending: "por-autorizar", approved: "aprobado", rejected: "rechazado" };
 
-export const stockStatusKey = (status: StockStatus): StatusKey => STOCK_STATUS[status];
-export const requisitionStatusKey = (status: RequisitionStatus): StatusKey => REQUISITION_STATUS[status];
-export const transitStatusKey = (status: TransitStatus): StatusKey => TRANSIT_STATUS[status];
+export const requirementStatusKey = (status: RequirementStatus): StatusKey => REQUIREMENT_STATUS[status];
+export const transferStatusKey = (status: TransferStatus): StatusKey => TRANSFER_STATUS[status];
+export const issueStatusKey = (status: NonNullable<Issue["status"]>): StatusKey => ISSUE_STATUS[status];
+export const approvalStatusKey = (status: ApprovalStatus): StatusKey => APPROVAL_STATUS[status];
 
 const TONE_CLASS: Record<StatusTone, { badge: string; dot: string }> = {
   danger: { badge: "bg-danger-soft text-danger-foreground", dot: "bg-danger" },
