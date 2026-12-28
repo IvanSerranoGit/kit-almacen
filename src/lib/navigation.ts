@@ -14,6 +14,7 @@ import {
   House,
   PackageCheck,
   ScanSearch,
+  Send,
   Settings2,
   ShoppingCart,
   SlidersHorizontal,
@@ -113,10 +114,11 @@ type ScreenSeed = Omit<Screen, "group" | "tab">;
 const at = (seed: ScreenSeed, group: ScreenGroup, tab?: boolean): Screen => ({ ...seed, group, tab });
 
 const INICIO: ScreenSeed = { slug: "inicio", label: "Inicio", shortLabel: "Inicio", icon: House };
-const REQUERIMIENTOS: ScreenSeed = { slug: "requerimientos", label: "Requerimientos ERP", shortLabel: "Pedir", icon: ClipboardList, block: 4, summary: "Registrar el folio de ALPHA y sus renglones, a mano o desde un archivo, y seguir cada requerimiento hasta su recepción." };
-const RECIBIR: ScreenSeed = { slug: "recibir", label: "Recibir transferencias", shortLabel: "Recibir", icon: PackageCheck, block: 4, summary: "Confirmar por lote lo que llegó de cada transferencia; lo que falte queda como diferencia por aclarar." };
-const SALIDAS: ScreenSeed = { slug: "salidas", label: "Salidas", shortLabel: "Salidas", icon: Stethoscope, block: 4, summary: "Registrar el material usado en cada procedimiento, por lote y con su folio, sin datos de pacientes." };
-const SURTIR: ScreenSeed = { slug: "surtir", label: "Surtir y enviar", shortLabel: "Surtir", icon: Truck, block: 4, summary: "Surtir requerimientos y remisiones eligiendo lotes (se sugiere el que caduca primero) y enviar la transferencia." };
+const REQUERIMIENTOS: ScreenSeed = { slug: "requerimientos", label: "Requerimientos ERP", shortLabel: "Pedir", icon: ClipboardList, summary: "Registrar el folio de ALPHA y sus renglones, a mano o desde un archivo, y seguir cada requerimiento hasta su recepción." };
+const RECIBIR: ScreenSeed = { slug: "recibir", label: "Recibir transferencias", shortLabel: "Recibir", icon: PackageCheck, summary: "Confirmar por lote lo que llegó de cada transferencia; lo que falte queda como diferencia por aclarar." };
+const SALIDAS: ScreenSeed = { slug: "salidas", label: "Salidas", shortLabel: "Salidas", icon: Stethoscope, summary: "Registrar el material usado en cada procedimiento, por lote y con su folio, sin datos de pacientes." };
+const SURTIR: ScreenSeed = { slug: "surtir", label: "Surtir y enviar", shortLabel: "Surtir", icon: Truck, summary: "Surtir requerimientos y remisiones eligiendo lotes (se sugiere el que caduca primero) y enviar la transferencia." };
+const TRASPASOS: ScreenSeed = { slug: "traspasos", label: "Traspasos", shortLabel: "Traspasos", icon: Send, summary: "Enviar material a otra sede, por lote, y seguir los traspasos de la sede." };
 const CONTEO: ScreenSeed = { slug: "conteo", label: "Conteo cíclico", shortLabel: "Conteo", icon: ClipboardCheck, block: 5, summary: "Contar por referencia, lote y caducidad después del corte; las diferencias se vuelven solicitudes de ajuste." };
 const AUTORIZAR: ScreenSeed = { slug: "autorizar", label: "Por autorizar", shortLabel: "Autorizar", icon: Stamp, block: 5, summary: "Bandeja con ajustes de conteo, bajas de vencidos y cargas iniciales por aprobar o rechazar." };
 const EXISTENCIAS: ScreenSeed = { slug: "existencias", label: "Existencias", shortLabel: "Existencias", icon: Boxes, summary: "Piezas por sede, almacén, referencia y lote, con su caducidad. El valor se muestra solo si se pide." };
@@ -168,6 +170,7 @@ export const SCREENS: Record<ProfileKey, Screen[]> = {
     at(SALIDAS, "Hoy", true),
     at(CONTEO, "Hoy", true),
     at(REQUERIMIENTOS, "Hoy"),
+    at(TRASPASOS, "Hoy"),
     at(EXISTENCIAS, "Consultas"),
     at(CADUCIDADES, "Consultas"),
     at(RASTREO, "Consultas"),

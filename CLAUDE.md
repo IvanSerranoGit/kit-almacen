@@ -47,6 +47,7 @@ src/
   lib/catalog-store.ts artículos agregados o editados y cargas desde Excel (persist)
   lib/import/        lectura, limpieza y validación de Excel; corre en un Web Worker
   lib/trace.ts       rastreo de lote: dónde está cada pieza y su historia
+  lib/picking.ts     elección de lotes (caduca primero) y seguimiento de un requerimiento
   lib/scope.ts       alcance de las consultas por espacio (su sede o toda la red)
   lib/navigation.ts  perfiles, sedes, espacios y pantallas de cada uno
   lib/permissions.ts matriz de permisos propuesta

@@ -92,3 +92,21 @@ const save = (book, name) => writeFileSync(join(outDir, name), XLSX.write(book, 
   save(book, "catalogo-10000-referencias.xlsx");
   console.log(`catalogo-10000-referencias.xlsx: ${rows.length - 1} referencias`);
 }
+
+// --- Requerimiento exportado de ALPHA (formato provisional, por confirmar) ---
+{
+  const rows = [
+    ["ALPHA ERP · Requerimiento de almacén (EJEMPLO)", null, null, null],
+    ["Folio", "Referencia", "Descripción", "Cantidad"],
+  ];
+  const wanted = FAMILIES.flatMap((f) => ITEMS.filter((i) => i.family === f.key).sort((a, b) => b.weight - a.weight).slice(0, 2));
+  wanted.forEach((item, index) => rows.push(["RQ-052001", item.ref, item.description, index % 3 === 0 ? "2" : index % 3 === 1 ? 3 : 1]));
+  rows.push(["RQ-052001", "REF-DESCONOCIDA-01", "Artículo que no está en el catálogo", 1]);
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  sheet["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }];
+  sheet["!cols"] = [{ wch: 14 }, { wch: 18 }, { wch: 46 }, { wch: 10 }];
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "Requerimiento");
+  save(book, "requerimiento-alpha-ejemplo.xlsx");
+}
+

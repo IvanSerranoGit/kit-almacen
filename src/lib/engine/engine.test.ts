@@ -279,6 +279,56 @@ describe("capturas", () => {
     expect(issue.movements.at(-1)?.type).toBe("SAL");
   });
 
+  it("un traspaso entre sedes sale del origen por lote y queda en tránsito hasta que el destino lo recibe", () => {
+    const ref = ITEMS.find((i) => S.usable("LEO", i.ref, TODAY) >= 3)!.ref;
+    const lot = S.lotsOf("LEO", ref).find((l) => l.expiry >= TODAY && l.qty >= 2)!.lot;
+    const ops: Operation[] = [{ kind: "TRA", origin: "LEO", dest: "PAC", lines: [{ ref, qty: 2, lot }], user }];
+    let state = build(ops);
+    const transfer = state.transfers.at(-1)!;
+    expect(transfer).toMatchObject({ kind: "direct", origin: "LEO", dest: "PAC", status: "transit", captured: true });
+    expect(transfer.lines).toEqual([expect.objectContaining({ ref, lot, qty: 2 })]);
+    expect(state.total("LEO", ref)).toBe(S.total("LEO", ref) - 2);
+    expect(state.total("PAC", ref)).toBe(S.total("PAC", ref));
+    expect(state.inTransit(ref, "PAC")).toBe(S.inTransit(ref, "PAC") + 2);
+
+    ops.push({ kind: "RCP", transfer: transfer.folio, lines: [{ ref, lot, qty: 2 }], user });
+    state = build(ops);
+    expect(state.total("PAC", ref)).toBe(S.total("PAC", ref) + 2);
+    expect(state.transfers.at(-1)?.status).toBe("received");
+    expect(state.rejected).toHaveLength(0);
+    expectKardexMatchesStock(state);
+  });
+
+  it("aclarar una diferencia cierra el requerimiento; si apareció, pide un ajuste que no mueve existencia hasta autorizarse", () => {
+    const open = S.differences.find((d) => d.status === "open")!;
+    const line = open.lines[0];
+    const found = build([{ kind: "DIF", difference: open.folio, found: true, user }]);
+    const resolved = found.differences.find((d) => d.folio === open.folio)!;
+    expect(resolved).toMatchObject({ status: "resolved", resolution: "found" });
+    const adjustment = found.adjustments.find((a) => a.folio === resolved.adjustment)!;
+    expect(adjustment).toMatchObject({ kind: "difference", site: CEDIS, status: "pending", source: open.folio });
+    expect(found.total(CEDIS, line.ref)).toBe(S.total(CEDIS, line.ref));
+    expect(found.transfers.find((t) => t.folio === open.transfer)?.status).toBe("received");
+    expect(found.requirements.filter((r) => r.transfer === open.transfer).every((r) => r.status === "closed")).toBe(true);
+
+    const loss = build([{ kind: "DIF", difference: open.folio, found: false, user }]);
+    expect(loss.differences.find((d) => d.folio === open.folio)).toMatchObject({ status: "resolved", resolution: "loss" });
+    expect(loss.adjustments).toHaveLength(S.adjustments.length);
+    // Una diferencia ya aclarada no se aclara dos veces.
+    expect(build([{ kind: "DIF", difference: open.folio, found: false, user }, { kind: "DIF", difference: open.folio, found: true, user }]).rejected).toHaveLength(1);
+  });
+
+  it("rechaza un traspaso a la misma sede, sin existencia o de un lote vencido", () => {
+    const expired = C.expiry.expired[0];
+    const state = build([
+      { kind: "TRA", origin: "LEO", dest: "LEO", lines: [{ ref: ITEMS[0].ref, qty: 1 }], user },
+      { kind: "TRA", origin: "LEO", dest: "PAC", lines: [{ ref: ITEMS[0].ref, qty: 1e6 }], user },
+      { kind: "TRA", origin: expired.site, dest: "PAC", lines: [{ ref: expired.ref, qty: 1, lot: expired.lot }], user },
+    ]);
+    expect(state.rejected).toHaveLength(3);
+    expect(state.movements).toHaveLength(S.simulatedCount);
+  });
+
   it("rechaza lo que no procede: sin existencia, folio repetido, lote vencido o documento en otro estado", () => {
     const expired = C.expiry.expired[0];
     const existing = S.requirements[0].folio;

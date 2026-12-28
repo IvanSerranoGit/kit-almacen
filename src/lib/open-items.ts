@@ -24,6 +24,8 @@ export const OPEN_ITEMS: OpenItem[] = [
   { topic: "Órdenes de compra", missing: "Si la app solo avisa o también genera órdenes", owner: "DIART y Compras", provisional: "Solo avisa y crea requisiciones", where: "Compras" },
   { topic: "Roles y permisos", missing: "Quién solicita, autoriza, surte y recibe", owner: "DIART", provisional: "Matriz propuesta de 5 perfiles", where: "Configuración" },
   { topic: "Requerimientos desde ALPHA", missing: "Si el ERP los exporta y en qué formato", owner: "DIART y Castelec", provisional: "Captura manual e importación con formato provisional", where: "Requerimientos" },
+  { topic: "Traspasos entre sedes", missing: "Quién los inicia y si requieren autorización", owner: "DIART", provisional: "Los inicia el almacén de la sede de origen, sin autorización previa", where: "Traspasos" },
+  { topic: "Diferencias en la recepción", missing: "Quién las aclara y cómo se cierran", owner: "DIART", provisional: "Las aclara CEDIS: apareció (ajuste por autorizar) o se da por perdida", where: "Surtir y enviar" },
   { topic: "Operación sin internet", missing: "Captura sin conexión o sincronización posterior", owner: "DIART y diseño", provisional: "Cola local simulada", where: "Barra superior" },
   { topic: "Fecha de trabajo", missing: "El día de la presentación", owner: "Equipo", provisional: "28 de diciembre de 2026", where: "Datos simulados" },
   { topic: "Servicios por sede", missing: "El catálogo de servicios de cada sede", owner: "DIART", provisional: "Un servicio por sede: Hemodinamia", where: "Datos simulados" },

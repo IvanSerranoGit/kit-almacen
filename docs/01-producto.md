@@ -71,11 +71,21 @@ Las pantallas de cada perfil están en `lib/navigation.ts`, con el bloque en que
 - **Rastreo de lote:** búsqueda por lote, referencia o descripción, incluidos lotes agotados. Muestra dónde está hoy cada pieza (sede y almacén, en tránsito, diferencia por aclarar) y la historia completa: entrada, transferencias, recepciones, remisiones o salidas, y ajustes, con folio, fecha y responsable. La dirección de la página guarda el lote, para compartirla.
 - **Movimientos:** kardex con el saldo del lote y de la referencia en el almacén después de cada movimiento; búsqueda por referencia, lote o folio, y filtros de sede, tipo y periodo.
 
+## 4 quáter. Requerimientos y surtido
+
+- **Requerimiento ERP:** nace en ALPHA. La sede (almacén o servicio) lo registra con su folio y sus renglones, a mano o desde un archivo del ERP con columnas de folio, referencia y cantidad **(formato por confirmar)**. Gerencia de almacén lo autoriza.
+- **Surtir y enviar (CEDIS):** atiende requerimientos autorizados y remisiones por reponer. Se elige lote por renglón: se sugiere el que caduca primero y se puede cambiar; los vencidos no aparecen. Si se manda menos de lo pedido es surtido parcial y exige motivo; lo que falta no queda pendiente.
+- **Recibir transferencias (sede):** se confirma por lote lo que llegó. Lo que falte queda como diferencia por aclarar y no suma a ninguna sede.
+- **Diferencias:** las aclara CEDIS desde «Surtir y enviar»: apareció en CEDIS (se pide un ajuste de entrada que espera autorización) o se dio por perdida **(quién aclara y cómo se cierra: por confirmar)**.
+- **Seguimiento:** cada requerimiento muestra registrado, autorizado, surtido, en tránsito, recibido, diferencia y cerrado, con folio, fecha y responsable de cada documento.
+- **Remisión por procedimiento / Salidas:** consumo por lote con el folio del procedimiento, sin datos de pacientes. En sedes con remisión pide la reposición a CEDIS; en sedes con transferencia solo descuenta.
+- **Traspasos:** el almacén de una sede envía material a otra, por lote; el destino lo recibe como cualquier transferencia. **Por confirmar:** quién los inicia y si requieren autorización (provisional: el almacén de origen, sin autorización previa).
+
 ## 5. Operaciones que se capturan
 
-Registrar requerimiento, autorizarlo, surtir y enviar (requerimiento o remisión), recibir transferencia y registrar consumo por procedimiento.
+Registrar requerimiento, autorizarlo, surtir y enviar (requerimiento o remisión), recibir transferencia, registrar consumo por procedimiento, enviar un traspaso entre sedes y aclarar una diferencia.
 Se guardan en el navegador, se pueden deshacer y se borran con «Restablecer la demo». Una operación imposible (sin existencia, lote vencido, folio repetido) se rechaza con su motivo.
-Conteos, ajustes, bajas, cargas iniciales, traspasos y compras se capturan en sus bloques (4, 5 y 7).
+Conteos, ajustes, bajas, cargas iniciales y compras se capturan en sus bloques (5 y 7).
 
 ## 6. Configuración «Por confirmar»
 

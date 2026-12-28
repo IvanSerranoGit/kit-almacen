@@ -43,7 +43,7 @@ function ExpiryCounter({ role }: { role: Role }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button asChild variant="ghost" size="lg" className="gap-1.5 px-2 text-muted-foreground max-md:px-2!">
+        <Button asChild variant="ghost" size="lg" className="min-w-11 gap-1.5 px-2 text-muted-foreground max-md:px-2!">
           <Link href={screenHref(role.key, "caducidades")} aria-label={`Caducidades: ${detail}`} data-slot="expiry-counter">
             <CalendarClock aria-hidden />
             {total > 0 && (

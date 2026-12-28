@@ -302,20 +302,20 @@ export function build(ops: Operation[] = [], options: BuildOptions = {}): SimSta
   }
 
   /** Traspaso directo entre sedes, sin surtido de CEDIS. */
-  function directTransfer(day: number, minute: number, origin: SiteKey, dest: SiteKey, picks: QtyLine[], user: string): Transfer | null {
+  function directTransfer(day: number, minute: number, origin: SiteKey, dest: SiteKey, picks: PickLine[], user: string, captured?: boolean): Transfer | null {
     const folio = nextFolio("TR");
     const lines: LotLine[] = [];
     for (const pick of picks)
-      for (const p of take(origin, pick.ref, pick.qty, day)) {
+      for (const p of take(origin, pick.ref, pick.qty, day, pick.lot)) {
         lines.push({ ref: pick.ref, lot: p.lot, expiry: p.expiry, cost: p.cost, qty: p.qty });
         transit.set(key(dest, pick.ref), (transit.get(key(dest, pick.ref)) ?? 0) + p.qty);
-        push({ day, minute, folio, type: "TRS", site: origin, ref: pick.ref, lot: p.lot, expiry: p.expiry, qty: p.qty, cost: p.cost, user, counterpart: dest });
+        push({ day, minute, folio, type: "TRS", site: origin, ref: pick.ref, lot: p.lot, expiry: p.expiry, qty: p.qty, cost: p.cost, user, counterpart: dest, captured });
       }
     if (!lines.length) {
       counters.TR--;
       return null;
     }
-    const transfer: Transfer = { folio, day, minute, user, origin, dest, kind: "direct", lines, status: "transit", arrivalDay: day + 1 };
+    const transfer: Transfer = { folio, day, minute, user, captured, origin, dest, kind: "direct", lines, status: "transit", arrivalDay: day + 1 };
     transfers.push(transfer);
     transferByFolio.set(folio, transfer);
     return transfer;
@@ -383,14 +383,19 @@ export function build(ops: Operation[] = [], options: BuildOptions = {}): SimSta
     }
   }
 
-  function resolveDifference(d: Difference, found: boolean, stamp: Stamp) {
+  /**
+   * Aclara una diferencia. Si el faltante apareció en el origen, pide un ajuste de entrada:
+   * en la historia simulada Gerencia ya lo aprobó; el de una captura queda por autorizar.
+   */
+  function resolveDifference(d: Difference, found: boolean, stamp: Stamp, approve = true) {
     d.status = "resolved";
     d.resolution = found ? "found" : "loss";
     d.resolved = stamp;
     if (found) {
       const origin = transferByFolio.get(d.transfer)!.origin;
-      const a = requestAdjustment(stamp.day, stamp.minute, "difference", origin, d.folio, d.lines.map((l) => ({ ref: l.ref, lot: l.lot, expiry: l.expiry, cost: l.cost, delta: l.qty })), "Faltante localizado en el origen", SITE_BY_KEY[origin].storekeeper);
-      decideAdjustment(a, true, { day: stamp.day, minute: stamp.minute + 25, user: MANAGER_USER });
+      const a = requestAdjustment(stamp.day, stamp.minute, "difference", origin, d.folio, d.lines.map((l) => ({ ref: l.ref, lot: l.lot, expiry: l.expiry, cost: l.cost, delta: l.qty })), "Faltante localizado en el origen", approve ? SITE_BY_KEY[origin].storekeeper : stamp.user);
+      if (approve) decideAdjustment(a, true, { day: stamp.day, minute: stamp.minute + 25, user: MANAGER_USER });
+      else a.captured = true;
       d.adjustment = a.folio;
     }
     const t = transferByFolio.get(d.transfer)!;
@@ -798,6 +803,24 @@ export function build(ops: Operation[] = [], options: BuildOptions = {}): SimSta
             if (needed.get(k)! > available(op.site, l, T)) throw new OperationRejected();
           }
           issue(T, minute, op.site, op.remission, op.procedure.trim(), picks, op.user, captured);
+          break;
+        }
+        case "TRA": {
+          const picks = op.lines.filter((l) => l.qty > 0);
+          if (!picks.length || op.origin === op.dest) throw new OperationRejected();
+          const needed = new Map<string, number>();
+          for (const l of picks) {
+            const k = key(l.ref, l.lot ?? "");
+            needed.set(k, (needed.get(k) ?? 0) + l.qty);
+            if (needed.get(k)! > available(op.origin, l, T)) throw new OperationRejected();
+          }
+          if (!directTransfer(T, minute, op.origin, op.dest, picks, op.user, captured)) throw new OperationRejected();
+          break;
+        }
+        case "DIF": {
+          const d = differences.find((x) => x.folio === op.difference);
+          if (!d || d.status !== "open") throw new OperationRejected();
+          resolveDifference(d, op.found, { day: T, minute, user: op.user }, false);
           break;
         }
       }

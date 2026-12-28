@@ -201,3 +201,32 @@ describe("archivo de ejemplo desordenado", () => {
     expect(result).toMatchObject({ inserted: 36, rejected: 8, newItems: 1 });
   });
 });
+
+describe("requerimiento exportado de ALPHA (formato provisional)", () => {
+  it("lee folio, referencia y cantidad con los encabezados fuera de la primera fila, y suma repetidos", async () => {
+    const { parseRequirement } = await import("./requirement");
+    const rows = [
+      ["ALPHA ERP · Requerimiento de almacén", null, null, null],
+      ["Folio", "Referencia", "Descripción", "Cantidad"],
+      ["RQ-052001", "a-1", "Uno", "2"],
+      ["RQ-052001", "A-2", "Dos", " 1,200 "],
+      ["RQ-052001", "A-1", "Uno otra vez", 3],
+      [null, null, null, null],
+      ["RQ-052001", "X-9", "No está en el catálogo", 1],
+      ["RQ-052001", "A-2", "Sin cantidad", "N/D"],
+    ];
+    const file = parseRequirement(rows, (ref) => ref.startsWith("A-"));
+    expect(file.folio).toBe("RQ-052001");
+    expect(file.lines).toEqual([
+      { ref: "A-1", qty: 5 },
+      { ref: "A-2", qty: 1200 },
+    ]);
+    expect(file.unknown).toEqual(["X-9"]);
+    expect(file.invalid).toBe(1);
+  });
+
+  it("sin columnas de referencia y cantidad no regresa renglones", async () => {
+    const { parseRequirement } = await import("./requirement");
+    expect(parseRequirement([["Nombre", "Notas"], ["a", "b"]], () => true).lines).toEqual([]);
+  });
+});

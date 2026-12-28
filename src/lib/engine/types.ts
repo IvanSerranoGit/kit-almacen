@@ -287,14 +287,17 @@ export type PickLine = QtyLine & { lot?: string };
 /**
  * Operaciones capturadas en la demo.
  * REQ registrar requerimiento ERP · AUT autorizarlo · SURT surtir y enviar ·
- * RCP recibir una transferencia · CON remisión o salida por procedimiento.
+ * RCP recibir una transferencia · CON remisión o salida por procedimiento ·
+ * TRA traspaso directo entre sedes · DIF aclarar una diferencia de recepción.
  */
 export type Operation =
   | (OperationBase & { kind: "REQ"; site: SiteKey; folio: string; lines: QtyLine[]; origin?: "manual" | "import" })
   | (OperationBase & { kind: "AUT"; requirement: string })
   | (OperationBase & { kind: "SURT"; source: DocumentRef; lines: PickLine[]; reason?: string })
   | (OperationBase & { kind: "RCP"; transfer: string; lines: (QtyLine & { lot: string })[] })
-  | (OperationBase & { kind: "CON"; site: SiteKey; /** Remisión (pide reposición) o salida, según el flujo de la sede al capturar. */ remission: boolean; procedure: string; lines: PickLine[] });
+  | (OperationBase & { kind: "CON"; site: SiteKey; /** Remisión (pide reposición) o salida, según el flujo de la sede al capturar. */ remission: boolean; procedure: string; lines: PickLine[] })
+  | (OperationBase & { kind: "TRA"; origin: SiteKey; dest: SiteKey; lines: PickLine[] })
+  | (OperationBase & { kind: "DIF"; difference: string; /** Apareció en el origen (pide un ajuste de entrada) o se da por perdida. */ found: boolean });
 
 export type OperationKind = Operation["kind"];
 

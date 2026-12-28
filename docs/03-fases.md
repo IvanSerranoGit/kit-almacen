@@ -19,8 +19,8 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 | --- | --- | --- |
 | 1 · Datos maestros y motor | Sedes, catálogo de 420 referencias, lotes, 13 semanas simuladas, escenario de pruebas, configuración «Por confirmar», selector de perfil y sede, menús por perfil, Inicio de cada perfil, Sedes y Configuración | Terminado |
 | 2 · Importación desde Excel | Asistente de 5 pasos en Web Worker, plantilla, archivo de ejemplo desordenado, catálogo virtualizado con alta y edición, prueba con 10,000 referencias | Terminado |
-| 3 · Existencias, caducidades y trazabilidad | Existencias por lote, «Por caducar», contador en la barra superior, rastreo de lote, movimientos, «Mostrar valor» | Terminado, en revisión |
-| 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Por construir |
+| 3 · Existencias, caducidades y trazabilidad | Existencias por lote, «Por caducar», contador en la barra superior, rastreo de lote, movimientos, «Mostrar valor» | Terminado |
+| 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Terminado, en revisión |
 | 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Por construir |
 | 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Por construir |
 | 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Por construir |
@@ -58,3 +58,15 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 - Cada lote cuadra: lo que entró es igual a existencia más tránsito, uso, bajas, ajustes y diferencias (prueba sobre todos los lotes).
 - Movimientos: kardex de 17,678 movimientos con saldo del lote y de la referencia después de cada uno; solo se dibujan los renglones visibles.
 - Una sede consulta solo lo suyo; Gerencia y Compras, toda la red (por confirmar).
+
+## Criterios de aceptación del bloque 4
+
+- La sede registra el requerimiento con el folio de ALPHA, a mano o cargando un archivo exportado del ERP (formato provisional, con archivo de ejemplo); un folio repetido se rechaza.
+- Gerencia de almacén autoriza; solo lo autorizado llega a CEDIS.
+- CEDIS surte por lote: el sistema sugiere el lote que caduca primero y se puede elegir otro; un lote vencido no se ofrece. Si no alcanza, sale parcial con motivo obligatorio.
+- Al enviar, las piezas quedan en tránsito y no suman a ninguna sede hasta la recepción.
+- La sede recibe por lote; si llega de menos queda una diferencia por aclarar. CEDIS la aclara: «apareció» (ajuste de entrada que espera autorización) o «se dio por perdida».
+- El requerimiento muestra su seguimiento con los documentos ligados (surtido, transferencia, recepción, diferencia) hasta cerrarse.
+- Las sedes con remisión registran «Remisión por procedimiento» (descuenta y pide reposición a CEDIS); las de transferencia registran «Salidas». El folio del procedimiento no lleva datos de pacientes.
+- Traspaso directo entre sedes, por lote, que el destino recibe igual que una transferencia (quién lo inicia y quién lo autoriza: por confirmar).
+- Recorrido de punta a punta sin errores a 1440 y 390 px: registrar → autorizar → surtir parcial → recibir con diferencia → aclarar → cerrado.
