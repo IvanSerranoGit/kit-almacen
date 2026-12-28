@@ -49,6 +49,9 @@ src/
   lib/trace.ts       rastreo de lote: dónde está cada pieza y su historia
   lib/picking.ts     elección de lotes (caduca primero) y seguimiento de un requerimiento
   lib/counts.ts      calendario de conteos, cargas iniciales por autorizar y etiquetas de solicitudes
+  lib/reports.ts     los seis reportes: columnas, renglones, indicadores y gráfica
+  lib/alpha-export.ts  Excel neutro y TXT de conteo para ALPHA
+  lib/download.ts    descarga de Excel y de texto
   lib/scope.ts       alcance de las consultas por espacio (su sede o toda la red)
   lib/navigation.ts  perfiles, sedes, espacios y pantallas de cada uno
   lib/permissions.ts matriz de permisos propuesta

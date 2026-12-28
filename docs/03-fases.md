@@ -21,8 +21,8 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 | 2 · Importación desde Excel | Asistente de 5 pasos en Web Worker, plantilla, archivo de ejemplo desordenado, catálogo virtualizado con alta y edición, prueba con 10,000 referencias | Terminado |
 | 3 · Existencias, caducidades y trazabilidad | Existencias por lote, «Por caducar», contador en la barra superior, rastreo de lote, movimientos, «Mostrar valor» | Terminado |
 | 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Terminado |
-| 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Terminado, en revisión |
-| 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Por construir |
+| 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Terminado |
+| 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Terminado, en revisión |
 | 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Por construir |
 | 8 · Conectividad y permisos | Estado de conexión, «Simular sin conexión», cola y sincronización; matriz de permisos aplicada pantalla por pantalla | Por construir |
 | 9 · Recorrido, QA final y publicación | Guía y recorrido de 11 pasos, prueba de punta a punta, Lighthouse, publicación | Por construir |
@@ -81,3 +81,13 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 - «Por autorizar» junta ajustes de conteo, bajas, ajustes por diferencias aclaradas y cargas iniciales. Nada cambia la existencia antes de aprobarse; un rechazo no la cambia.
 - Bitácora: cada decisión guarda quién pidió, quién decidió y cuándo.
 - Recorrido sin errores a 1440 y 390 px: conteo con diferencias → ajuste aprobado; baja pedida y aprobada; carga inicial autorizada; ajuste rechazado.
+
+## Criterios de aceptación del bloque 6
+
+- Seis reportes: existencias, caducidades, movimientos, traspasos, consumos y valor económico, cada uno con indicadores, una gráfica y su tabla.
+- Filtros por sede y almacén, familia y periodo. Existencias, caducidades y valor son al corte de hoy; el periodo aplica a movimientos, traspasos y consumos.
+- Cada reporte se exporta a Excel con todas sus columnas, las fechas como fecha y una hoja con los filtros usados; el archivo trae los mismos renglones que la pantalla.
+- Solo el reporte de valor económico muestra pesos; usa el método de valuación de Configuración, lo dice y lleva «Por confirmar». Al cambiar el método cambia el valor.
+- Los totales cuadran con el motor: existencias con las piezas de la red, consumos con remisiones y salidas, movimientos con el kardex (17,678), valor con el valor del inventario.
+- Una sede reporta solo lo suyo; Gerencia y Compras, toda la red.
+- Exportar a ALPHA: Excel de 11 hojas (con clave_alpha por llenar en catálogo, sedes y proveedores) y TXT de conteo por sede con referencia, lote, caducidad y cantidad.

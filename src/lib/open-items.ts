@@ -28,6 +28,7 @@ export const OPEN_ITEMS: OpenItem[] = [
   { topic: "Diferencias en la recepción", missing: "Quién las aclara y cómo se cierran", owner: "DIART", provisional: "Las aclara CEDIS: apareció (ajuste por autorizar) o se da por perdida", where: "Surtir y enviar" },
   { topic: "Conteo cíclico", missing: "Si al contar se muestra la cantidad del sistema o el conteo es a ciegas", owner: "DIART", provisional: "Se muestra y se cambia solo lo que no coincide", where: "Conteo cíclico" },
   { topic: "Baja de vencidos", missing: "Quién pide la baja de un lote vencido", owner: "DIART", provisional: "El almacén de la sede; la autoriza Gerencia", where: "Caducidades" },
+  { topic: "Exportación a ALPHA", missing: "Qué hojas y columnas necesita la automatización de ALPHA", owner: "DIART y Castelec", provisional: "Excel neutro de 11 hojas y TXT de conteo por lote", where: "Exportar a ALPHA" },
   { topic: "Operación sin internet", missing: "Captura sin conexión o sincronización posterior", owner: "DIART y diseño", provisional: "Cola local simulada", where: "Barra superior" },
   { topic: "Fecha de trabajo", missing: "El día de la presentación", owner: "Equipo", provisional: "28 de diciembre de 2026", where: "Datos simulados" },
   { topic: "Servicios por sede", missing: "El catálogo de servicios de cada sede", owner: "DIART", provisional: "Un servicio por sede: Hemodinamia", where: "Datos simulados" },

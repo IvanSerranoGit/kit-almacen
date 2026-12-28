@@ -101,9 +101,14 @@ Las compras se capturan en su bloque (7).
 Editable en pantalla y guardada en el navegador: flujo, conectividad y corte de cada sede (Sedes); rangos de caducidad y método de valuación (Configuración).
 La lista completa de pendientes, con su valor provisional y quién lo define, está en `lib/open-items.ts` y se ve en Configuración y en la guía.
 
-## 7. Exportación a ALPHA
+## 7. Reportes y exportación a ALPHA
 
-Excel y TXT para cargar en ALPHA ERP mediante una automatización. Se adapta al modelo de DIART en el bloque 6; falta saber si ALPHA exporta los requerimientos y en qué formato **(por confirmar)**.
+- **Reportes (etapa 1):** existencias, caducidades, movimientos, traspasos, consumos y valor económico. Filtros de sede y almacén, familia y periodo (13 semanas, 30 o 7 días); existencias, caducidades y valor son al corte de hoy. Cada uno se exporta a Excel con todas sus columnas y una hoja de filtros.
+- **Consumos:** remisiones y salidas agrupadas por sede, servicio, tipo y referencia, en piezas y número de procedimientos. Hoy hay un servicio por sede (Hemodinamia, **por confirmar**).
+- **Valor económico:** por sede y familia, con el método de valuación de Configuración (**por confirmar**). Es el único reporte en pesos.
+- **Alcance:** una sede reporta lo suyo; Gerencia y Compras, toda la red (**por confirmar**).
+- **Exportar a ALPHA (Gerencia):** Excel neutro de 11 hojas (movimientos, requerimientos, transferencias, consumos, existencias, conteos, ajustes, catálogo, sedes, proveedores y diccionario) y TXT de conteo por sede (`referencia`, `lote`, `caducidad`, `cantidad`, con tabuladores). Catálogo, sedes y proveedores llevan `clave_alpha` vacía para que DIART la llene. El formato lo debe confirmar Castelec.
+- **Requerimientos desde ALPHA:** el camino contrario; la sede carga el archivo del ERP al registrar el requerimiento (formato provisional).
 
 ## 8. Guía y recorrido
 
