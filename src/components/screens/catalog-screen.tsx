@@ -7,17 +7,21 @@ import { BookOpen, ChevronRight, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useCatalog, useCatalogStore } from "@/lib/catalog-store";
 import { FAMILIES, FAMILY_BY_KEY, SITES, type FamilyKey, type LotRow } from "@/lib/engine";
-import { countOf, formatDay, formatDaysLeft, formatMoney, formatNumber, formatPieces } from "@/lib/format";
+import { countOf, formatMoney, formatNumber, formatPieces } from "@/lib/format";
 import { normalizeText, parseNumber } from "@/lib/import/parse";
 import type { CatalogItem } from "@/lib/import/types";
 import { screenHref, type Role } from "@/lib/navigation";
+import { hasScreen } from "@/lib/scope";
 import { useSnapshot } from "@/lib/store";
+import { useUi } from "@/lib/ui-store";
+import { withQuery } from "@/lib/use-query";
 import { EmptyState } from "@/components/app/empty-state";
 import { FilterBar, FilterInput, FilterSelect } from "@/components/app/filters";
 import type { HelpItem } from "@/components/app/help-hint";
+import { LotsBySite } from "@/components/app/lots-by-site";
 import { PageHeader } from "@/components/app/page-header";
 import { ProvisionalBadge } from "@/components/app/provisional-badge";
-import { StatusBadge } from "@/components/app/status-badge";
+import { ValueSwitch } from "@/components/app/value-switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -138,9 +142,9 @@ function ItemForm({ item, exists, onSave, onCancel }: { item: CatalogItem | null
 }
 
 /** Ficha del artículo: datos de catálogo y existencia por sede con sus lotes. */
-function ItemDetail({ item, lots, canEdit, onEdit }: { item: CatalogItem; lots: LotRow[]; canEdit: boolean; onEdit(): void }) {
+function ItemDetail({ item, lots, canEdit, onEdit, traceHref, unitCost }: { item: CatalogItem; lots: LotRow[]; canEdit: boolean; onEdit(): void; traceHref?(lot: LotRow): string; unitCost?: number }) {
   const total = lots.reduce((t, l) => t + l.qty, 0);
-  const bySite = SITES.map((site) => ({ site, lots: lots.filter((l) => l.site === site.key).sort((a, b) => a.expiry - b.expiry) })).filter((g) => g.lots.length);
+  const bySite = SITES.filter((site) => lots.some((l) => l.site === site.key));
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-5">
@@ -160,35 +164,13 @@ function ItemDetail({ item, lots, canEdit, onEdit }: { item: CatalogItem; lots: 
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
             <h3 className="font-semibold">Existencia por sede</h3>
-            <span className="text-label text-muted-foreground">{total ? `${formatPieces(total)} en ${countOf(bySite.length, "sede", "sedes")}` : ""}</span>
+            <span className="text-label text-muted-foreground">
+              {total ? `${formatPieces(total)} en ${countOf(bySite.length, "sede", "sedes")}` : ""}
+              {total && unitCost !== undefined ? ` · ${formatMoney(total * unitCost)}` : ""}
+            </span>
           </div>
           {bySite.length ? (
-            <ul className="flex flex-col gap-3">
-              {bySite.map(({ site, lots: siteLots }) => (
-                <li key={site.key} className="overflow-hidden rounded-lg border">
-                  <div className="flex items-baseline justify-between gap-3 bg-muted px-3 py-2">
-                    <span className="font-medium">{site.name}</span>
-                    <span>{formatPieces(siteLots.reduce((t, l) => t + l.qty, 0))}</span>
-                  </div>
-                  <ul aria-label={`Lotes en ${site.name}`} className="divide-y">
-                    {siteLots.map((lot) => (
-                      <li key={lot.lot} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span>Lote {lot.lot}</span>
-                          <span className="text-label text-muted-foreground">
-                            Caduca {formatDay(lot.expiry, "medium")} · {formatDaysLeft(lot.daysLeft)}
-                          </span>
-                        </span>
-                        <span className="flex shrink-0 items-center gap-2">
-                          {lot.range === 0 ? <StatusBadge status="vencido" /> : lot.range ? <StatusBadge status="por-vencer" /> : null}
-                          {formatPieces(lot.qty)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
+            <LotsBySite lots={lots} traceHref={traceHref} unitCost={unitCost} />
           ) : (
             <p className="text-pretty text-muted-foreground">Sin existencia en ninguna sede. Aparecerá cuando se reciba o cuando se autorice una carga inicial.</p>
           )}
@@ -211,6 +193,7 @@ export function CatalogScreen({ role }: { role: Role }) {
   const catalog = useCatalog();
   const saveItems = useCatalogStore((state) => state.saveItems);
   const { C } = useSnapshot();
+  const showValue = useUi((state) => state.showValue);
   // Alta y edición: los perfiles que también importan (Gerencia y CEDIS). Por confirmar con la matriz de permisos.
   const canEdit = role.profile === "gerencia" || role.profile === "cedis";
 
@@ -276,10 +259,14 @@ export function CatalogScreen({ role }: { role: Role }) {
         />
       </FilterBar>
 
-      <p aria-live="polite" className="flex flex-wrap items-center gap-2 pb-3 text-label text-muted-foreground">
-        {rows.length === catalog.items.length ? `${formatNumber(rows.length)} referencias` : `${formatNumber(rows.length)} de ${formatNumber(catalog.items.length)} referencias`}
-        <ProvisionalBadge label="Campos por confirmar" />
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-3">
+        <p aria-live="polite" className="flex flex-wrap items-center gap-2 text-label text-muted-foreground">
+          {rows.length === catalog.items.length ? `${formatNumber(rows.length)} referencias` : `${formatNumber(rows.length)} de ${formatNumber(catalog.items.length)} referencias`}
+          <ProvisionalBadge label="Campos por confirmar" />
+          {showValue && <ProvisionalBadge label="Valuación por confirmar" />}
+        </p>
+        <ValueSwitch />
+      </div>
 
       {rows.length ? (
         <div data-slot="catalog-list" className="overflow-hidden rounded-xl border bg-card">
@@ -308,11 +295,15 @@ export function CatalogScreen({ role }: { role: Role }) {
                       <span className="text-pretty text-muted-foreground md:truncate md:text-foreground">{item.description}</span>
                       <span className="text-label text-muted-foreground md:hidden">
                         {FAMILY_BY_KEY[item.family].name} · {stock ? `${formatPieces(stock)} en la red` : "sin existencia"}
+                        {showValue && stock ? ` · ${formatMoney(stock * C.unitCost(item.ref))}` : ""}
                       </span>
                     </span>
                     <span className="hidden truncate md:block">{FAMILY_BY_KEY[item.family].name}</span>
                     <span className="hidden truncate text-muted-foreground lg:block">{item.supplier || "Sin proveedor"}</span>
-                    <span className="hidden text-right md:block">{stock ? formatNumber(stock) : <span className="text-muted-foreground">0</span>}</span>
+                    <span className="hidden text-right md:block">
+                      {stock ? formatNumber(stock) : <span className="text-muted-foreground">0</span>}
+                      {showValue && stock > 0 && <span className="block text-label text-muted-foreground">{formatMoney(stock * C.unitCost(item.ref))}</span>}
+                    </span>
                     <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                   </button>
                 </div>
@@ -391,7 +382,14 @@ export function CatalogScreen({ role }: { role: Role }) {
                   }}
                 />
               ) : (
-                <ItemDetail item={selected} lots={selectedLots} canEdit={canEdit} onEdit={() => setPanel({ mode: "edit", ref: selected.ref })} />
+                <ItemDetail
+                  item={selected}
+                  lots={selectedLots}
+                  canEdit={canEdit}
+                  onEdit={() => setPanel({ mode: "edit", ref: selected.ref })}
+                  traceHref={hasScreen(role, "rastreo") ? (lot) => withQuery(screenHref(role.key, "rastreo"), { ref: lot.ref, lote: lot.lot }) : undefined}
+                  unitCost={showValue ? C.unitCost(selected.ref) : undefined}
+                />
               )}
             </>
           )}

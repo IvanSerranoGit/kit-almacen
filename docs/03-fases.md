@@ -18,8 +18,8 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 | Bloque | Contenido | Estado |
 | --- | --- | --- |
 | 1 · Datos maestros y motor | Sedes, catálogo de 420 referencias, lotes, 13 semanas simuladas, escenario de pruebas, configuración «Por confirmar», selector de perfil y sede, menús por perfil, Inicio de cada perfil, Sedes y Configuración | Terminado |
-| 2 · Importación desde Excel | Asistente de 5 pasos en Web Worker, plantilla, archivo de ejemplo desordenado, catálogo virtualizado con alta y edición, prueba con 10,000 referencias | Terminado, en revisión |
-| 3 · Existencias, caducidades y trazabilidad | Existencias por lote, «Por caducar», contador en la barra superior, rastreo de lote, «Mostrar valor» | Por construir |
+| 2 · Importación desde Excel | Asistente de 5 pasos en Web Worker, plantilla, archivo de ejemplo desordenado, catálogo virtualizado con alta y edición, prueba con 10,000 referencias | Terminado |
+| 3 · Existencias, caducidades y trazabilidad | Existencias por lote, «Por caducar», contador en la barra superior, rastreo de lote, movimientos, «Mostrar valor» | Terminado, en revisión |
 | 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Por construir |
 | 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Por construir |
 | 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Por construir |
@@ -47,3 +47,14 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 - Una carga de existencias pide archivo fuente, fecha de conteo, responsable y método de conciliación, y queda «En revisión» (la autorización es del bloque 5).
 - El catálogo busca por referencia o descripción, filtra por familia, abre la ficha con existencia por sede y lotes, y permite alta y edición.
 - Con 10,420 referencias el catálogo dibuja solo las filas visibles y se desplaza sin cuadros largos.
+
+## Criterios de aceptación del bloque 3
+
+- Existencias por sede, almacén, referencia, lote y caducidad, con vista por referencia y por lote, búsqueda y filtros de sede y familia.
+- Las cantidades van primero: ninguna cifra en pesos con «Mostrar valor» apagado (así arranca). Encendido, cada valor sale del método de valuación configurado y lleva «Por confirmar». El interruptor vale para existencias y catálogo.
+- Caducidades muestra vencidos y cada rango de aviso; los rangos salen de Configuración, y al cambiarlos cambian indicadores, filtro y contador.
+- La barra superior lleva el contador de caducidades (vencidos más primer rango) de la sede del espacio o de toda la red.
+- Rastreo de lote: se busca por lote, referencia o descripción (también lotes agotados); muestra dónde está hoy cada pieza (sede, almacén, tránsito, diferencias por aclarar) y toda su historia con folio, fecha y responsable.
+- Cada lote cuadra: lo que entró es igual a existencia más tránsito, uso, bajas, ajustes y diferencias (prueba sobre todos los lotes).
+- Movimientos: kardex de 17,678 movimientos con saldo del lote y de la referencia después de cada uno; solo se dibujan los renglones visibles.
+- Una sede consulta solo lo suyo; Gerencia y Compras, toda la red (por confirmar).

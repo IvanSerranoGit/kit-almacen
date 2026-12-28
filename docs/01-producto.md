@@ -61,6 +61,16 @@ Las pantallas de cada perfil están en `lib/navigation.ts`, con el bloque en que
 - **Existencia inicial:** exige archivo fuente, fecha de conteo, responsable y método de conciliación (texto libre; opciones **por confirmar**). Queda «En revisión» y no cambia el inventario hasta que Gerencia la autoriza (bloque 5).
 - La importación corre en un Web Worker. El archivo no sale del navegador.
 
+## 4 ter. Existencias, caducidades y trazabilidad
+
+- **Existencias:** por referencia (piezas, lotes y próxima caducidad) o por lote, con búsqueda y filtros de sede y familia. La ficha de una referencia lista sus lotes por sede.
+- **Alcance:** cada espacio consulta su sede; Gerencia y Compras, toda la red, con filtro de sede **(por confirmar)**.
+- **Mostrar valor:** interruptor apagado al entrar, compartido por existencias y catálogo. El valor usa el método de valuación de Configuración y siempre lleva «Por confirmar».
+- **Caducidades:** vencidos y un grupo por cada rango de aviso (cada rango excluye a los anteriores). La barra superior cuenta vencidos más el primer rango. Compras no tiene esta alerta.
+- **Lote vencido:** no se surte ni se usa; sale solo por baja autorizada (la solicitud llega en el bloque 5).
+- **Rastreo de lote:** búsqueda por lote, referencia o descripción, incluidos lotes agotados. Muestra dónde está hoy cada pieza (sede y almacén, en tránsito, diferencia por aclarar) y la historia completa: entrada, transferencias, recepciones, remisiones o salidas, y ajustes, con folio, fecha y responsable. La dirección de la página guarda el lote, para compartirla.
+- **Movimientos:** kardex con el saldo del lote y de la referencia en el almacén después de cada movimiento; búsqueda por referencia, lote o folio, y filtros de sede, tipo y periodo.
+
 ## 5. Operaciones que se capturan
 
 Registrar requerimiento, autorizarlo, surtir y enviar (requerimiento o remisión), recibir transferencia y registrar consumo por procedimiento.

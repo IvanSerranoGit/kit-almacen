@@ -1,11 +1,15 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { CircleHelp, Search } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, CircleHelp, Search } from "lucide-react";
 import { TODAY } from "@/lib/engine";
-import { formatDay } from "@/lib/format";
-import type { Role, Screen } from "@/lib/navigation";
+import { countOf, formatDay, formatNumber } from "@/lib/format";
+import { screenHref, type Role, type Screen } from "@/lib/navigation";
+import { hasScreen } from "@/lib/scope";
+import { useSnapshot } from "@/lib/store";
 import { useUi } from "@/lib/ui-store";
+import { cn } from "@/lib/utils";
 import { MobileRoleSwitcher } from "@/components/app/role-switcher";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -23,7 +27,39 @@ function useShortcutLabel() {
   );
 }
 
-/** Barra superior: migas, búsqueda, guía y fecha de trabajo. En móvil lleva el selector de espacio. */
+/**
+ * Contador de caducidades, la primera alerta de DIART: lotes vencidos más los que caen
+ * en el primer rango de aviso, en la sede del espacio o en toda la red.
+ */
+function ExpiryCounter({ role }: { role: Role }) {
+  const { C } = useSnapshot();
+  const first = C.expiry.ranges[0];
+  const expired = role.site ? C.sites[role.site].expired : C.expiry.expired.length;
+  const expiring = role.site ? C.sites[role.site].expiring : (first?.lots.length ?? 0);
+  const total = expired + expiring;
+  const detail = total
+    ? [expired ? countOf(expired, "lote vencido", "lotes vencidos") : null, expiring && first ? `${countOf(expiring, "lote vence", "lotes vencen")} en ${first.limit} días o menos` : null].filter(Boolean).join(" y ")
+    : "nada vencido ni por vencer";
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button asChild variant="ghost" size="lg" className="gap-1.5 px-2 text-muted-foreground max-md:px-2!">
+          <Link href={screenHref(role.key, "caducidades")} aria-label={`Caducidades: ${detail}`} data-slot="expiry-counter">
+            <CalendarClock aria-hidden />
+            {total > 0 && (
+              <span className={cn("grid h-5 min-w-5 place-items-center rounded-4xl px-1.5 text-xs font-medium", expired ? "bg-danger-soft text-danger-foreground" : "bg-warning-soft text-warning-foreground")}>
+                {formatNumber(total)}
+              </span>
+            )}
+          </Link>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent className="first-letter:uppercase">{detail}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Barra superior: migas, búsqueda, contador de caducidades, guía y fecha de trabajo. En móvil lleva el selector de espacio. */
 export function TopBar({ role, screen }: { role: Role; screen?: Screen }) {
   const setCommandOpen = useUi((state) => state.setCommandOpen);
   const setGuideOpen = useUi((state) => state.setGuideOpen);
@@ -70,6 +106,7 @@ export function TopBar({ role, screen }: { role: Role; screen?: Screen }) {
         <Search aria-hidden />
       </Button>
 
+      {hasScreen(role, "caducidades") && <ExpiryCounter role={role} />}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="ghost" size="icon-lg" aria-label="Guía de la demo" onClick={() => setGuideOpen(true)} className="text-muted-foreground max-md:-mr-2">

@@ -27,7 +27,7 @@ const GLOSSARY: [term: string, text: string][] = [
 ];
 
 /** Último bloque terminado. */
-const BUILT = 2;
+const BUILT = 3;
 
 const STATES: [status: StatusKey, text: string][] = [
   ["registrado", "Requerimiento capturado, por autorizar."],

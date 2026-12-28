@@ -29,6 +29,10 @@ const SitesScreen = dynamic(() => import("@/components/screens/sites-screen").th
 const SettingsScreen = dynamic(() => import("@/components/screens/settings-screen").then((m) => m.SettingsScreen), { loading: ScreenSkeleton });
 const CatalogScreen = dynamic(() => import("@/components/screens/catalog-screen").then((m) => m.CatalogScreen), { loading: ScreenSkeleton });
 const ImportScreen = dynamic(() => import("@/components/screens/import-screen").then((m) => m.ImportScreen), { loading: ScreenSkeleton });
+const StockScreen = dynamic(() => import("@/components/screens/stock-screen").then((m) => m.StockScreen), { loading: ScreenSkeleton });
+const ExpiryScreen = dynamic(() => import("@/components/screens/expiry-screen").then((m) => m.ExpiryScreen), { loading: ScreenSkeleton });
+const TraceScreen = dynamic(() => import("@/components/screens/trace-screen").then((m) => m.TraceScreen), { loading: ScreenSkeleton });
+const MovementsScreen = dynamic(() => import("@/components/screens/movements-screen").then((m) => m.MovementsScreen), { loading: ScreenSkeleton });
 const UpcomingScreen = dynamic(() => import("@/components/screens/upcoming-screen").then((m) => m.UpcomingScreen), { loading: ScreenSkeleton });
 
 /** Elige la pantalla según el perfil y la ruta. */
@@ -47,6 +51,10 @@ export function ScreenView({ role: roleKey, slug }: { role: RoleKey; slug: strin
   if (slug === "configuracion") return <SettingsScreen />;
   if (slug === "catalogo") return <CatalogScreen role={role} />;
   if (slug === "importar") return <ImportScreen role={role} />;
+  if (slug === "existencias") return <StockScreen role={role} />;
+  if (slug === "caducidades") return <ExpiryScreen role={role} />;
+  if (slug === "rastreo") return <TraceScreen role={role} />;
+  if (slug === "movimientos") return <MovementsScreen role={role} />;
   // Lo demás se entrega en los bloques siguientes.
   return <UpcomingScreen role={role} screen={screen} />;
 }
