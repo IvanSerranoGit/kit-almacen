@@ -4,8 +4,9 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { CalendarClock, CircleCheck, ClipboardList, PackageCheck, Stamp, Stethoscope, TimerOff, TriangleAlert } from "lucide-react";
 import { listActivity } from "@/lib/activity";
+import { useCatalog } from "@/lib/catalog-store";
 import { useConfig } from "@/lib/config-store";
-import { ITEM_BY_REF, SITE_BY_KEY, type ConnectivityKey, type RequirementStatus } from "@/lib/engine";
+import { SITE_BY_KEY, type ConnectivityKey, type RequirementStatus } from "@/lib/engine";
 import { countOf, formatDayTime, formatNumber, formatPieces, formatRelativeDay } from "@/lib/format";
 import { findScreen, screenHref, type Role } from "@/lib/navigation";
 import { can } from "@/lib/permissions";
@@ -35,6 +36,7 @@ const REQUIREMENT_STEP: Partial<Record<RequirementStatus, string>> = { registere
 export function SiteHome({ role }: { role: Role }) {
   const site = role.site!;
   const { S, C } = useSnapshot();
+  const catalog = useCatalog();
   const config = useConfig((state) => state.config);
   const settings = config.sites[site];
   const info = SITE_BY_KEY[site];
@@ -106,10 +108,10 @@ export function SiteHome({ role }: { role: Role }) {
         }))
       : []),
     ...(expired.length
-      ? [{ key: "vencidos", icon: TimerOff, title: `${countOf(expired.length, "lote vencido", "lotes vencidos")} por dar de baja`, meta: expired.map((l) => `${ITEM_BY_REF[l.ref].description} · lote ${l.lot}`).join(" · "), action: { label: "Ver caducidades", href: href("caducidades") } }]
+      ? [{ key: "vencidos", icon: TimerOff, title: `${countOf(expired.length, "lote vencido", "lotes vencidos")} por dar de baja`, meta: expired.map((l) => `${catalog.itemOf(l.ref).description} · lote ${l.lot}`).join(" · "), action: { label: "Ver caducidades", href: href("caducidades") } }]
       : []),
     ...(expiring.length
-      ? [{ key: "por-vencer", icon: CalendarClock, title: `${countOf(expiring.length, "lote vence", "lotes vencen")} en ${firstRange.limit} días o menos`, meta: expiring.map((l) => ITEM_BY_REF[l.ref].description).join(" · "), action: { label: "Ver caducidades", href: href("caducidades") } }]
+      ? [{ key: "por-vencer", icon: CalendarClock, title: `${countOf(expiring.length, "lote vence", "lotes vencen")} en ${firstRange.limit} días o menos`, meta: expiring.map((l) => catalog.itemOf(l.ref).description).join(" · "), action: { label: "Ver caducidades", href: href("caducidades") } }]
       : []),
   ];
 

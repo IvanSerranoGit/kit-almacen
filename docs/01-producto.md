@@ -49,6 +49,18 @@ Las pantallas de cada perfil están en `lib/navigation.ts`, con el bloque en que
 - **Valuación:** costo promedio o último costo **(por confirmar)**; cada entrada guarda su costo, así que se recalcula sin rehacer la historia.
 - Cambiar un valor provisional no reescribe la historia simulada: aplica a los cálculos y a lo que se capture después.
 
+## 4 bis. Catálogo e importación desde Excel
+
+- **Catálogo:** búsqueda por referencia o descripción, filtro por familia, ficha con existencia por sede y sus lotes, alta y edición manual. La referencia no cambia después del alta. Dan de alta y editan Gerencia y almacenista CEDIS; Compras solo consulta **(por confirmar)**.
+- **Asistente de importación**, para el catálogo y para existencias iniciales, en 5 pasos: archivo (con plantilla oficial), columnas (se reconocen por encabezado y se corrigen a mano), limpieza, vista previa con errores por renglón y confirmación.
+- **Tolera:** encabezados que no están en la fila 1, filas vacías y subtítulos, celdas combinadas, fechas como texto (31/12/2027, 12/2027, 31 dic 2027) y números con comas, espacios o signo de pesos.
+- **Errores por renglón:** referencia vacía o duplicada, familia desconocida, lote vacío, caducidad inválida o vencida, cantidad no numérica, referencia que no está en el catálogo. Los renglones con error se quedan fuera; lo demás se carga.
+- **Catálogo:** una referencia que ya existe se actualiza; una nueva se inserta.
+- **Existencias:** si la referencia es nueva y el renglón trae descripción y familia, el artículo se da de alta con la carga. Duplicado es la misma referencia con el mismo lote.
+- **Cada carga** queda con folio (IMP-0001), fecha, responsable y un reporte descargable de insertados, actualizados y rechazados.
+- **Existencia inicial:** exige archivo fuente, fecha de conteo, responsable y método de conciliación (texto libre; opciones **por confirmar**). Queda «En revisión» y no cambia el inventario hasta que Gerencia la autoriza (bloque 5).
+- La importación corre en un Web Worker. El archivo no sale del navegador.
+
 ## 5. Operaciones que se capturan
 
 Registrar requerimiento, autorizarlo, surtir y enviar (requerimiento o remisión), recibir transferencia y registrar consumo por procedimiento.

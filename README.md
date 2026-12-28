@@ -6,7 +6,7 @@ Muestra **existencias por sede, lote y caducidad**, lo que está por vencer y la
 
 No hay servidor ni base de datos: lo que se captura y lo que se configura se guarda en el navegador y se borra con «Restablecer la demo».
 
-Se construye por bloques (`docs/03-fases.md`) en la rama `diart`. Va terminado el bloque 1: datos maestros, motor, perfiles con sede, Inicio de cada perfil, Sedes y Configuración. Las demás pantallas dicen en qué bloque llegan. El kit genérico anterior sigue publicado desde la rama `desarrollo`.
+Se construye por bloques (`docs/03-fases.md`) en la rama `diart`. Van terminados el bloque 1 (datos maestros, motor, perfiles con sede, Inicio de cada perfil, Sedes y Configuración) y el bloque 2 (catálogo e importación desde Excel). Las demás pantallas dicen en qué bloque llegan. El kit genérico anterior sigue publicado desde la rama `desarrollo`.
 
 ## Cómo correrla
 
@@ -33,11 +33,12 @@ node qa/servidor.mjs   # http://127.0.0.1:4173
 | `npm test` | Pruebas del motor, del almacenamiento y de la exportación (Vitest) |
 | `npm run typecheck` | Revisión de tipos |
 | `npm run lint` | ESLint |
-| `node qa/bloque-1.mjs` | Revisión del bloque 1 con Playwright; requiere `out/` servido en el puerto 4173 |
+| `node qa/bloque-N.mjs` | Revisión de un bloque con Playwright; requiere `out/` servido en el puerto 4173 |
+| `node scripts/generar-ejemplos.mjs` | Regenera los Excel de ejemplo de `public/ejemplos/` |
 
 ## Cómo presentarla
 
-El recorrido guiado de 11 pasos se construye en el bloque 9. Por ahora: abre Gerencia › Inicio, entra a una sede desde «Estado por sede», cambia de perfil con el selector de arriba a la izquierda y muestra en Sedes y Configuración cómo se cambia lo que DIART todavía no confirma. La guía («?») lista esos pendientes.
+El recorrido guiado de 11 pasos se construye en el bloque 9. Por ahora: abre Gerencia › Inicio, entra a una sede desde «Estado por sede», cambia de perfil con el selector de arriba a la izquierda y muestra en Sedes y Configuración cómo se cambia lo que DIART todavía no confirma. La guía («?») lista esos pendientes. Para la importación: CEDIS › Importar desde Excel › «Usar el inventario corto de ejemplo»; para el volumen, Gerencia › Importar › Catálogo de artículos › «Probar con 10,000 referencias».
 
 ## Estructura
 

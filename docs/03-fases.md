@@ -17,8 +17,8 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 
 | Bloque | Contenido | Estado |
 | --- | --- | --- |
-| 1 · Datos maestros y motor | Sedes, catálogo de 420 referencias, lotes, 13 semanas simuladas, escenario de pruebas, configuración «Por confirmar», selector de perfil y sede, menús por perfil, Inicio de cada perfil, Sedes y Configuración | Terminado, en revisión |
-| 2 · Importación desde Excel | Asistente de 5 pasos en Web Worker, plantilla, archivo de ejemplo desordenado, catálogo virtualizado con alta y edición, prueba con 10,000 referencias | Por construir |
+| 1 · Datos maestros y motor | Sedes, catálogo de 420 referencias, lotes, 13 semanas simuladas, escenario de pruebas, configuración «Por confirmar», selector de perfil y sede, menús por perfil, Inicio de cada perfil, Sedes y Configuración | Terminado |
+| 2 · Importación desde Excel | Asistente de 5 pasos en Web Worker, plantilla, archivo de ejemplo desordenado, catálogo virtualizado con alta y edición, prueba con 10,000 referencias | Terminado, en revisión |
 | 3 · Existencias, caducidades y trazabilidad | Existencias por lote, «Por caducar», contador en la barra superior, rastreo de lote, «Mostrar valor» | Por construir |
 | 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Por construir |
 | 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Por construir |
@@ -37,3 +37,13 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 - Flujo, conectividad y corte de cada sede, rangos de caducidad y método de valuación se cambian en pantalla y la app se recalcula.
 - Los 17 espacios (perfil + sede) navegan; toda pantalla existe, aunque sea para decir en qué bloque llega.
 - Sin scroll horizontal a 390 px y objetivos táctiles de 44 px.
+
+## Criterios de aceptación del bloque 2
+
+- El asistente lee `inventario-corto-cedis-ejemplo.xlsx` sin tocar nada: encuentra los encabezados en la fila 3, reconoce las siete columnas y deja 36 renglones válidos y 8 con error (2 duplicados y uno de cada tipo de error).
+- Tolera encabezados fuera de la fila 1, filas vacías, celdas combinadas, fechas como texto y números con comas, y dice qué corrigió.
+- La lectura y la validación corren en un Web Worker; 10,000 referencias se validan en menos de un segundo.
+- La carga queda con folio, fecha y responsable, y un reporte de Excel con insertados, actualizados y rechazados.
+- Una carga de existencias pide archivo fuente, fecha de conteo, responsable y método de conciliación, y queda «En revisión» (la autorización es del bloque 5).
+- El catálogo busca por referencia o descripción, filtra por familia, abre la ficha con existencia por sede y lotes, y permite alta y edición.
+- Con 10,420 referencias el catálogo dibuja solo las filas visibles y se desplaza sin cuadros largos.

@@ -26,6 +26,9 @@ const GLOSSARY: [term: string, text: string][] = [
   ["Piezas primero", "Todas las pantallas operativas hablan en piezas. El valor económico es una segunda capa que se muestra solo si se pide."],
 ];
 
+/** Último bloque terminado. */
+const BUILT = 2;
+
 const STATES: [status: StatusKey, text: string][] = [
   ["registrado", "Requerimiento capturado, por autorizar."],
   ["autorizado", "Autorizado; CEDIS lo puede surtir."],
@@ -143,7 +146,7 @@ export function GuideSheet() {
                     <span>
                       {block} · {name}
                     </span>
-                    <span className="shrink-0 text-label text-muted-foreground">Por construir</span>
+                    {Number(block) <= BUILT ? <StatusBadge status="surtido" label="Listo" /> : <span className="shrink-0 text-label text-muted-foreground">Por construir</span>}
                   </li>
                 ))}
               </ol>

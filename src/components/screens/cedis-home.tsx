@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { CalendarClock, CircleCheck, ShoppingCart, Stethoscope, TimerOff, TriangleAlert, Truck } from "lucide-react";
 import { listActivity } from "@/lib/activity";
+import { useCatalog } from "@/lib/catalog-store";
 import { CEDIS, FAMILIES, ITEM_BY_REF, SITE_BY_KEY, TODAY } from "@/lib/engine";
 import { countOf, formatNumber, formatPieces, formatRelativeDay } from "@/lib/format";
 import { screenHref, type Role } from "@/lib/navigation";
@@ -30,6 +31,7 @@ const siteName = (key: keyof typeof SITE_BY_KEY) => SITE_BY_KEY[key].shortName;
 /** Inicio del almacenista de CEDIS: qué surtir, qué aclarar y qué está por vencer. */
 export function CedisHome({ role }: { role: Role }) {
   const { S, C } = useSnapshot();
+  const catalog = useCatalog();
   const href = (slug: string) => screenHref(role.key, slug);
 
   const data = useMemo(() => {
@@ -81,7 +83,7 @@ export function CedisHome({ role }: { role: Role }) {
       ? [{ key: "vencidos", icon: TimerOff, title: `${countOf(expired.length, "lote vencido", "lotes vencidos")} por dar de baja`, meta: formatPieces(piecesOf(expired)), action: { label: "Ver caducidades", href: href("caducidades") } }]
       : []),
     ...(expiring.length
-      ? [{ key: "por-vencer", icon: CalendarClock, title: `${countOf(expiring.length, "lote vence", "lotes vencen")} en ${firstRange.limit} días o menos`, meta: expiring.map((l) => ITEM_BY_REF[l.ref].description).join(" · "), action: { label: "Ver caducidades", href: href("caducidades") } }]
+      ? [{ key: "por-vencer", icon: CalendarClock, title: `${countOf(expiring.length, "lote vence", "lotes vencen")} en ${firstRange.limit} días o menos`, meta: expiring.map((l) => catalog.itemOf(l.ref).description).join(" · "), action: { label: "Ver caducidades", href: href("caducidades") } }]
       : []),
     ...(data.orders.length
       ? [{ key: "compras", icon: ShoppingCart, title: `${countOf(data.orders.length, "orden de compra", "órdenes de compra")} por llegar`, meta: `${data.orders.map((o) => o.folio).join(" · ")} · etapa 2`, action: { label: "Ver compras", href: href("compras") } }]

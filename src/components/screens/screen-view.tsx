@@ -27,6 +27,8 @@ const SiteHome = dynamic(() => import("@/components/screens/site-home").then((m)
 const PurchasingHome = dynamic(() => import("@/components/screens/purchasing-home").then((m) => m.PurchasingHome), { loading: ScreenSkeleton });
 const SitesScreen = dynamic(() => import("@/components/screens/sites-screen").then((m) => m.SitesScreen), { loading: ScreenSkeleton });
 const SettingsScreen = dynamic(() => import("@/components/screens/settings-screen").then((m) => m.SettingsScreen), { loading: ScreenSkeleton });
+const CatalogScreen = dynamic(() => import("@/components/screens/catalog-screen").then((m) => m.CatalogScreen), { loading: ScreenSkeleton });
+const ImportScreen = dynamic(() => import("@/components/screens/import-screen").then((m) => m.ImportScreen), { loading: ScreenSkeleton });
 const UpcomingScreen = dynamic(() => import("@/components/screens/upcoming-screen").then((m) => m.UpcomingScreen), { loading: ScreenSkeleton });
 
 /** Elige la pantalla según el perfil y la ruta. */
@@ -43,6 +45,8 @@ export function ScreenView({ role: roleKey, slug }: { role: RoleKey; slug: strin
   }
   if (slug === "sedes") return <SitesScreen />;
   if (slug === "configuracion") return <SettingsScreen />;
+  if (slug === "catalogo") return <CatalogScreen role={role} />;
+  if (slug === "importar") return <ImportScreen role={role} />;
   // Lo demás se entrega en los bloques siguientes.
   return <UpcomingScreen role={role} screen={screen} />;
 }

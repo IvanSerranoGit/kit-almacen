@@ -44,6 +44,8 @@ src/
   lib/engine/        motor (puro, sin React): datos maestros, simulación, cálculos, exportación
   lib/store.ts       operaciones capturadas (persist), deshacer y restablecer
   lib/config-store.ts  valores «Por confirmar» editables (persist)
+  lib/catalog-store.ts artículos agregados o editados y cargas desde Excel (persist)
+  lib/import/        lectura, limpieza y validación de Excel; corre en un Web Worker
   lib/navigation.ts  perfiles, sedes, espacios y pantallas de cada uno
   lib/permissions.ts matriz de permisos propuesta
   lib/open-items.ts  pendientes de DIART y su valor provisional

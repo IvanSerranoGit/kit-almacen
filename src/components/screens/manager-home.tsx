@@ -4,8 +4,9 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { ChevronRight, CircleCheck, ClipboardList, PackageCheck, Stamp, Stethoscope, TimerOff, TriangleAlert, Truck, CalendarClock } from "lucide-react";
 import { listActivity } from "@/lib/activity";
+import { useCatalog } from "@/lib/catalog-store";
 import { useConfig } from "@/lib/config-store";
-import { BRANCHES, ITEMS, ITEM_BY_REF, SITES, SITE_BY_KEY, TODAY, type SiteKey } from "@/lib/engine";
+import { BRANCHES, ITEMS, SITES, SITE_BY_KEY, TODAY, type SiteKey } from "@/lib/engine";
 import { countOf, formatDay, formatNumber, formatPercent, formatPieces } from "@/lib/format";
 import { screenHref, storekeeperRole, type Role } from "@/lib/navigation";
 import { useSnapshot } from "@/lib/store";
@@ -35,6 +36,7 @@ const siteName = (key: SiteKey) => SITE_BY_KEY[key].shortName;
 /** Inicio de Gerencia: lo pendiente de las 8 sedes, en piezas. Es la pantalla que abre la presentación. */
 export function ManagerHome({ role }: { role: Role }) {
   const { S, C } = useSnapshot();
+  const catalog = useCatalog();
   const config = useConfig((state) => state.config);
   const href = (slug: string) => screenHref(role.key, slug);
 
@@ -89,7 +91,7 @@ export function ManagerHome({ role }: { role: Role }) {
       ? [{ key: "diferencias", icon: TriangleAlert, title: `${countOf(data.differences.length, "recepción", "recepciones")} con diferencia por aclarar`, meta: data.differences.map((d) => `${d.transfer} · ${siteName(d.site)} · ${formatPieces(piecesOf(d.lines))}`).join(" · "), action: { label: "Ver recepción", href: screenHref(storekeeperRole(data.differences[0].site).key, "recibir") } }]
       : []),
     ...(expired.length
-      ? [{ key: "vencidos", icon: TimerOff, title: `${countOf(expired.length, "lote vencido", "lotes vencidos")} por dar de baja`, meta: `${namesOf([...new Set(expired.map((l) => ITEM_BY_REF[l.ref].description))])} · ${sitesOf(expired.map((l) => l.site))}`, action: { label: "Ver caducidades", href: href("caducidades") } }]
+      ? [{ key: "vencidos", icon: TimerOff, title: `${countOf(expired.length, "lote vencido", "lotes vencidos")} por dar de baja`, meta: `${namesOf([...new Set(expired.map((l) => catalog.itemOf(l.ref).description))])} · ${sitesOf(expired.map((l) => l.site))}`, action: { label: "Ver caducidades", href: href("caducidades") } }]
       : []),
     ...(firstRange?.lots.length
       ? [{ key: "por-vencer", icon: CalendarClock, title: `${countOf(firstRange.lots.length, "lote vence", "lotes vencen")} en ${firstRange.limit} días o menos`, meta: sitesOf(firstRange.lots.map((l) => l.site)), action: { label: "Ver caducidades", href: href("caducidades") } }]
