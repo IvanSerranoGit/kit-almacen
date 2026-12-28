@@ -342,4 +342,113 @@ describe("capturas", () => {
     expect(state.rejected).toHaveLength(5);
     expect(state.movements).toHaveLength(S.simulatedCount);
   });
+
+  it("un conteo capturado vuelve sus diferencias una solicitud de ajuste; la existencia no cambia hasta que se autoriza", () => {
+    const stock = S.lotsOf("TLA", ITEMS.find((i) => S.lotsOf("TLA", i.ref).length)!.ref);
+    const ref = ITEMS.find((i) => S.lotsOf("TLA", i.ref).length)!.ref;
+    const lot = stock[0];
+    const ops: Operation[] = [
+      {
+        kind: "CNT",
+        site: "TLA",
+        scope: "total",
+        counted: 40,
+        reason: "Conteo de prueba",
+        evidence: "foto.jpg",
+        lines: [
+          { ref, lot: lot.lot, counted: lot.qty + 2 },
+          { ref, lot: "NUEVO01", counted: 3, expiry: TODAY + 200 },
+          { ref, lot: "SINFECHA", counted: 1 },
+        ],
+        user,
+      },
+    ];
+    let state = build(ops);
+    const count = state.counts.at(-1)!;
+    expect(count).toMatchObject({ site: "TLA", counted: 40, captured: true });
+    expect(count.differences).toHaveLength(2);
+    const adjustment = state.adjustments.find((a) => a.folio === count.adjustment)!;
+    expect(adjustment).toMatchObject({ kind: "count", status: "pending", reason: "Conteo de prueba", evidence: "foto.jpg", source: count.folio });
+    expect(state.total("TLA", ref)).toBe(S.total("TLA", ref));
+    expect(state.movements).toHaveLength(S.simulatedCount);
+
+    ops.push({ kind: "ADJ", adjustment: adjustment.folio, approved: true, user: "Gerencia" });
+    state = build(ops);
+    expect(state.total("TLA", ref)).toBe(S.total("TLA", ref) + 5);
+    expect(state.adjustments.find((a) => a.folio === adjustment.folio)).toMatchObject({ status: "approved", decided: expect.objectContaining({ user: "Gerencia" }) });
+    expect(state.authorizations.at(-1)).toMatchObject({ document: adjustment.folio, decision: "approved" });
+    expect(state.lots.get(`${ref}|NUEVO01`)).toBeDefined();
+    expectKardexMatchesStock(state);
+
+    const rejected = build([ops[0], { kind: "ADJ", adjustment: adjustment.folio, approved: false, user: "Gerencia" }, { kind: "ADJ", adjustment: adjustment.folio, approved: true, user: "Gerencia" }]);
+    expect(rejected.total("TLA", ref)).toBe(S.total("TLA", ref));
+    expect(rejected.rejected).toHaveLength(1);
+  });
+
+  it("un conteo sin diferencias no pide ajuste, y con diferencias exige motivo", () => {
+    const state = build([
+      { kind: "CNT", site: "TLA", scope: FAMILIES[2].key, counted: 12, reason: "", lines: [], user },
+      { kind: "CNT", site: "TLA", scope: "total", counted: 12, reason: " ", lines: [{ ref: ITEMS[0].ref, lot: "X1", counted: 1, expiry: TODAY + 30 }], user },
+    ]);
+    expect(state.counts.at(-1)).toMatchObject({ scope: FAMILIES[2].key, differences: [] });
+    expect(state.counts.at(-1)?.adjustment).toBeUndefined();
+    expect(state.adjustments).toHaveLength(S.adjustments.length);
+    expect(state.rejected).toHaveLength(1);
+  });
+
+  it("la baja de un lote vencido es una solicitud; al autorizarse sale todo el lote como baja", () => {
+    const expired = C.expiry.expired[0];
+    const ops: Operation[] = [
+      { kind: "BAJ", site: expired.site, ref: expired.ref, lot: expired.lot, reason: "Lote vencido", user },
+      { kind: "BAJ", site: expired.site, ref: expired.ref, lot: expired.lot, reason: "Otra vez", user },
+    ];
+    let state = build(ops);
+    expect(state.rejected).toHaveLength(1);
+    const request = state.adjustments.at(-1)!;
+    expect(request).toMatchObject({ kind: "writeoff", status: "pending", captured: true });
+    expect(state.total(expired.site, expired.ref)).toBe(S.total(expired.site, expired.ref));
+    state = build([ops[0], { kind: "ADJ", adjustment: request.folio, approved: true, user: "Gerencia" }]);
+    expect(state.total(expired.site, expired.ref)).toBe(S.total(expired.site, expired.ref) - expired.qty);
+    expect(state.movements.at(-1)).toMatchObject({ type: "BAJ", lot: expired.lot, qty: expired.qty });
+    expect(calc(state).expiry.expired).toHaveLength(C.expiry.expired.length - 1);
+    expectKardexMatchesStock(state);
+
+    const vigente = S.lotsOf("LEO", ITEMS.find((i) => S.usable("LEO", i.ref, TODAY) > 0)!.ref).find((l) => l.expiry >= TODAY)!;
+    const no = build([{ kind: "BAJ", site: "LEO", ref: ITEMS.find((i) => S.usable("LEO", i.ref, TODAY) > 0)!.ref, lot: vigente.lot, reason: "No vencido", user }]);
+    expect(no.rejected).toHaveLength(1);
+  });
+
+  it("una carga inicial solo entra a la existencia cuando se autoriza, y queda en la bitácora", () => {
+    const ref = ITEMS[0].ref;
+    const load = {
+      kind: "CIN" as const,
+      load: "IMP-0001",
+      site: "CED" as const,
+      file: "inventario.xlsx",
+      countDay: TODAY - 3,
+      responsible: "Responsable",
+      method: "Conteo físico",
+      requestedBy: "Almacén",
+      requestedDay: TODAY,
+      requestedMinute: 600,
+      rejected: 2,
+      lots: [
+        { ref, lot: "ci0001", expiry: TODAY + 400, qty: 10, cost: null },
+        { ref: "NO-EXISTE", lot: "CI0002", expiry: TODAY + 400, qty: 5, cost: 100 },
+      ],
+      user: "Gerencia",
+    };
+    const approved = build([{ ...load, approved: true }, { ...load, approved: true }]);
+    expect(approved.rejected).toHaveLength(1);
+    expect(approved.total("CED", ref)).toBe(S.total("CED", ref) + 10);
+    expect(approved.initialLoads.at(-1)).toMatchObject({ folio: "IMP-0001", status: "authorized", inserted: 1, rejected: 3, pieces: 10, captured: true });
+    expect(approved.movements.at(-1)).toMatchObject({ type: "INI", folio: "IMP-0001", lot: "CI0001", qty: 10 });
+    expect(approved.authorizations.at(-1)).toMatchObject({ document: "IMP-0001", type: "initial-load", decision: "approved" });
+    expectKardexMatchesStock(approved);
+
+    const declined = build([{ ...load, approved: false }]);
+    expect(declined.total("CED", ref)).toBe(S.total("CED", ref));
+    expect(declined.initialLoads.at(-1)?.status).toBe("rejected");
+    expect(declined.movements).toHaveLength(S.simulatedCount);
+  });
 });

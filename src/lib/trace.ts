@@ -150,7 +150,7 @@ export function searchLots(S: SimState, query: string, describe: (ref: string) =
   const matches: LotMatch[] = [];
   for (const [key, lot] of S.lots) {
     // Un lote que nunca entró a la red no tiene nada que rastrear.
-    if (!lot.entered) continue;
+    if (!lot.entered && lot.entryDay === 0) continue;
     let description = descriptions.get(lot.ref);
     if (description === undefined) descriptions.set(lot.ref, (description = normalize(describe(lot.ref))));
     const text = `${normalize(lot.lot)} ${normalize(lot.ref)} ${description}`;

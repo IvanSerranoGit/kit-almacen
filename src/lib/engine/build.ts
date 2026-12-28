@@ -370,6 +370,8 @@ export function build(ops: Operation[] = [], options: BuildOptions = {}): SimSta
     if (!approved) return;
     for (const l of a.lines) {
       if (l.delta > 0) {
+        // Un lote que apareció en el conteo y no estaba registrado.
+        if (!lots.has(key(l.ref, l.lot))) lots.set(key(l.ref, l.lot), { ref: l.ref, lot: l.lot, expiry: l.expiry, cost: l.cost, entryDay: stamp.day, entered: 0 });
         put(a.site, l.ref, l.lot, l.expiry, l.delta, l.cost);
         push({ day: stamp.day, minute: stamp.minute, folio: a.folio, type: "AJE", site: a.site, ref: l.ref, lot: l.lot, expiry: l.expiry, qty: l.delta, cost: l.cost, user: a.user, source: a.source });
       } else {
@@ -815,6 +817,88 @@ export function build(ops: Operation[] = [], options: BuildOptions = {}): SimSta
             if (needed.get(k)! > available(op.origin, l, T)) throw new OperationRejected();
           }
           if (!directTransfer(T, minute, op.origin, op.dest, picks, op.user, captured)) throw new OperationRejected();
+          break;
+        }
+        case "CNT": {
+          const found: CountLine[] = [];
+          for (const l of op.lines) {
+            const item = ITEM_BY_REF[l.ref];
+            const lot = l.lot.trim().toUpperCase();
+            if (!item || !lot || l.counted < 0) continue;
+            const x = lotsOf(op.site, l.ref).find((s) => s.lot === lot);
+            const known = lots.get(key(l.ref, lot));
+            const expiry = x?.expiry ?? known?.expiry ?? l.expiry;
+            if (expiry === undefined || l.counted === (x?.qty ?? 0) || found.some((f) => f.ref === l.ref && f.lot === lot)) continue;
+            found.push({ ref: l.ref, lot, expiry, system: x?.qty ?? 0, counted: l.counted, cost: x?.cost ?? known?.cost ?? item.cost });
+          }
+          if (found.length && !op.reason.trim()) throw new OperationRejected();
+          const doc: Count = { folio: siteFolio("CF", op.site), day: T, minute, user: op.user, site: op.site, warehouse: mainWarehouse(op.site), scope: op.scope, counted: op.counted, differences: found, captured };
+          if (found.length) {
+            const a = requestAdjustment(T, minute, "count", op.site, doc.folio, found.map((l) => ({ ref: l.ref, lot: l.lot, expiry: l.expiry, cost: l.cost, delta: l.counted - l.system })), op.reason.trim(), op.user);
+            a.captured = true;
+            if (op.evidence) a.evidence = op.evidence;
+            doc.adjustment = a.folio;
+          }
+          counts.push(doc);
+          break;
+        }
+        case "BAJ": {
+          const x = lotsOf(op.site, op.ref).find((s) => s.lot === op.lot);
+          // Solo se da de baja un lote vencido, completo, y una sola solicitud a la vez.
+          if (!x || x.expiry >= T || !op.reason.trim()) throw new OperationRejected();
+          if (adjustments.some((a) => a.status === "pending" && a.kind === "writeoff" && a.site === op.site && a.lines.some((l) => l.ref === op.ref && l.lot === op.lot))) throw new OperationRejected();
+          const a = requestAdjustment(T, minute, "writeoff", op.site, op.lot, [{ ref: op.ref, lot: x.lot, expiry: x.expiry, cost: x.cost, delta: -x.qty }], op.reason.trim(), op.user);
+          a.captured = true;
+          if (op.evidence) a.evidence = op.evidence;
+          break;
+        }
+        case "ADJ": {
+          const a = adjustments.find((x) => x.folio === op.adjustment);
+          if (!a || a.status !== "pending") throw new OperationRejected();
+          decideAdjustment(a, op.approved, { day: T, minute, user: op.user });
+          break;
+        }
+        case "CIN": {
+          if (initialLoads.some((l) => l.folio === op.load)) throw new OperationRejected();
+          // El motor solo lleva existencia del catálogo simulado; lo demás se cuenta como no aplicado.
+          const valid = op.lots.filter((l) => ITEM_BY_REF[l.ref] && l.lot.trim() && l.qty > 0);
+          const decided: Stamp = { day: T, minute, user: op.user };
+          let inserted = 0;
+          let updated = 0;
+          let pieces = 0;
+          if (op.approved)
+            for (const l of valid) {
+              const lot = l.lot.trim().toUpperCase();
+              const known = lots.get(key(l.ref, lot));
+              const entry = known ?? { ref: l.ref, lot, expiry: l.expiry, cost: l.cost ?? ITEM_BY_REF[l.ref].cost, entryDay: T, entered: 0 };
+              if (!known) lots.set(key(l.ref, lot), entry);
+              if (lotsOf(op.site, l.ref).some((s) => s.lot === lot)) updated++;
+              else inserted++;
+              entry.entered += l.qty;
+              pieces += l.qty;
+              put(op.site, l.ref, lot, entry.expiry, l.qty, entry.cost);
+              push({ day: T, minute, folio: op.load, type: "INI", site: op.site, ref: l.ref, lot, expiry: entry.expiry, qty: l.qty, cost: entry.cost, user: op.requestedBy });
+            }
+          else pieces = valid.reduce((t, l) => t + l.qty, 0);
+          initialLoads.push({
+            folio: op.load,
+            day: op.requestedDay,
+            minute: op.requestedMinute,
+            user: op.requestedBy,
+            site: op.site,
+            file: op.file,
+            countDay: op.countDay,
+            responsible: op.responsible,
+            method: op.method,
+            inserted: op.approved ? inserted : valid.length,
+            updated,
+            rejected: op.rejected + (op.lots.length - valid.length),
+            pieces,
+            status: op.approved ? "authorized" : "rejected",
+            decided,
+            captured,
+          });
+          authorize(op.load, "initial-load", op.approved ? "approved" : "rejected", decided);
           break;
         }
         case "DIF": {

@@ -38,6 +38,8 @@ const SupplyScreen = dynamic(() => import("@/components/screens/supply-screen").
 const ReceiveScreen = dynamic(() => import("@/components/screens/receive-screen").then((m) => m.ReceiveScreen), { loading: ScreenSkeleton });
 const IssueScreen = dynamic(() => import("@/components/screens/issue-screen").then((m) => m.IssueScreen), { loading: ScreenSkeleton });
 const TransfersScreen = dynamic(() => import("@/components/screens/transfers-screen").then((m) => m.TransfersScreen), { loading: ScreenSkeleton });
+const CountScreen = dynamic(() => import("@/components/screens/count-screen").then((m) => m.CountScreen), { loading: ScreenSkeleton });
+const ApprovalsScreen = dynamic(() => import("@/components/screens/approvals-screen").then((m) => m.ApprovalsScreen), { loading: ScreenSkeleton });
 const UpcomingScreen = dynamic(() => import("@/components/screens/upcoming-screen").then((m) => m.UpcomingScreen), { loading: ScreenSkeleton });
 
 /** Elige la pantalla según el perfil y la ruta. */
@@ -65,6 +67,8 @@ export function ScreenView({ role: roleKey, slug }: { role: RoleKey; slug: strin
   if (slug === "recibir") return <ReceiveScreen role={role} />;
   if (slug === "salidas") return <IssueScreen role={role} />;
   if (slug === "traspasos") return <TransfersScreen role={role} />;
+  if (slug === "conteo") return <CountScreen role={role} />;
+  if (slug === "autorizar") return <ApprovalsScreen role={role} />;
   // Lo demás se entrega en los bloques siguientes.
   return <UpcomingScreen role={role} screen={screen} />;
 }

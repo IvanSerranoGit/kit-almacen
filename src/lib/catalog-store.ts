@@ -16,7 +16,7 @@ export interface LoadDetails {
   responsible: string;
   /** Método de conciliación, texto libre: DIART todavía no define un catálogo. */
   method: string;
-  /** La carga no cambia existencias hasta que se autoriza (bloque 5). */
+  /** Al cargar queda en revisión; la decisión de Gerencia vive en las operaciones capturadas. */
   status: "review";
   lots: ImportedLot[];
 }

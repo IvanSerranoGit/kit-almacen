@@ -1,6 +1,7 @@
 // Operaciones capturadas en la demo. Se guardan en este navegador y se
 // reproducen sobre la simulación en cada cambio (ver `build(ops)` del motor).
 
+import { useCatalogStore } from "@/lib/catalog-store";
 import { useMemo, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
@@ -13,6 +14,8 @@ export const STORAGE_KEY = "almacenes-demo:diart:operaciones:v1";
 export interface Snapshot {
   S: SimState;
   C: Calc;
+  /** Cargas de existencias que Gerencia todavía no decide (solo en la interfaz). */
+  pendingLoads?: number;
 }
 
 /** Operación sin los sellos que pone el store (hora y grupo). */
@@ -113,7 +116,11 @@ export const useOperations = create<OperationsState>()(
 export function useSnapshot(): Snapshot {
   const ops = useOperations((state) => state.ops);
   const config = useConfig((state) => state.config);
-  return useMemo(() => snapshotOf(ops, config), [ops, config]);
+  const imports = useCatalogStore((state) => state.imports);
+  return useMemo(() => {
+    const snapshot = snapshotOf(ops, config);
+    return { ...snapshot, pendingLoads: imports.filter((r) => r.load && r.site && !snapshot.S.initialLoads.some((l) => l.folio === r.folio)).length };
+  }, [ops, config, imports]);
 }
 
 const subscribeHydration = (onChange: () => void) => useOperations.persist.onFinishHydration(onChange);

@@ -20,8 +20,8 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 | 1 · Datos maestros y motor | Sedes, catálogo de 420 referencias, lotes, 13 semanas simuladas, escenario de pruebas, configuración «Por confirmar», selector de perfil y sede, menús por perfil, Inicio de cada perfil, Sedes y Configuración | Terminado |
 | 2 · Importación desde Excel | Asistente de 5 pasos en Web Worker, plantilla, archivo de ejemplo desordenado, catálogo virtualizado con alta y edición, prueba con 10,000 referencias | Terminado |
 | 3 · Existencias, caducidades y trazabilidad | Existencias por lote, «Por caducar», contador en la barra superior, rastreo de lote, movimientos, «Mostrar valor» | Terminado |
-| 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Terminado, en revisión |
-| 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Por construir |
+| 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Terminado |
+| 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Terminado, en revisión |
 | 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Por construir |
 | 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Por construir |
 | 8 · Conectividad y permisos | Estado de conexión, «Simular sin conexión», cola y sincronización; matriz de permisos aplicada pantalla por pantalla | Por construir |
@@ -70,3 +70,14 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 - Las sedes con remisión registran «Remisión por procedimiento» (descuenta y pide reposición a CEDIS); las de transferencia registran «Salidas». El folio del procedimiento no lleva datos de pacientes.
 - Traspaso directo entre sedes, por lote, que el destino recibe igual que una transferencia (quién lo inicia y quién lo autoriza: por confirmar).
 - Recorrido de punta a punta sin errores a 1440 y 390 px: registrar → autorizar → surtir parcial → recibir con diferencia → aclarar → cerrado.
+
+## Criterios de aceptación del bloque 5
+
+- Calendario de conteos por sede: el conteo toca el día siguiente al corte del servicio; al cambiar el corte en Sedes cambia la fecha.
+- El conteo es total o por familia y se captura por referencia, lote, caducidad y cantidad contada, con buscador y a 390 px; permite registrar un lote que no estaba en el sistema.
+- Al aplicar, las diferencias por lote se vuelven una solicitud de ajuste con motivo obligatorio y evidencia opcional. Sin diferencias no se pide ajuste.
+- Un lote vencido solo sale por baja: el almacén de la sede la pide con motivo y Gerencia la autoriza.
+- Una carga de existencias queda «En revisión»; al autorizarse sus lotes entran como saldo inicial de la sede.
+- «Por autorizar» junta ajustes de conteo, bajas, ajustes por diferencias aclaradas y cargas iniciales. Nada cambia la existencia antes de aprobarse; un rechazo no la cambia.
+- Bitácora: cada decisión guarda quién pidió, quién decidió y cuándo.
+- Recorrido sin errores a 1440 y 390 px: conteo con diferencias → ajuste aprobado; baja pedida y aprobada; carga inicial autorizada; ajuste rechazado.

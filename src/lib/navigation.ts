@@ -119,8 +119,8 @@ const RECIBIR: ScreenSeed = { slug: "recibir", label: "Recibir transferencias", 
 const SALIDAS: ScreenSeed = { slug: "salidas", label: "Salidas", shortLabel: "Salidas", icon: Stethoscope, summary: "Registrar el material usado en cada procedimiento, por lote y con su folio, sin datos de pacientes." };
 const SURTIR: ScreenSeed = { slug: "surtir", label: "Surtir y enviar", shortLabel: "Surtir", icon: Truck, summary: "Surtir requerimientos y remisiones eligiendo lotes (se sugiere el que caduca primero) y enviar la transferencia." };
 const TRASPASOS: ScreenSeed = { slug: "traspasos", label: "Traspasos", shortLabel: "Traspasos", icon: Send, summary: "Enviar material a otra sede, por lote, y seguir los traspasos de la sede." };
-const CONTEO: ScreenSeed = { slug: "conteo", label: "Conteo cíclico", shortLabel: "Conteo", icon: ClipboardCheck, block: 5, summary: "Contar por referencia, lote y caducidad después del corte; las diferencias se vuelven solicitudes de ajuste." };
-const AUTORIZAR: ScreenSeed = { slug: "autorizar", label: "Por autorizar", shortLabel: "Autorizar", icon: Stamp, block: 5, summary: "Bandeja con ajustes de conteo, bajas de vencidos y cargas iniciales por aprobar o rechazar." };
+const CONTEO: ScreenSeed = { slug: "conteo", label: "Conteo cíclico", shortLabel: "Conteo", icon: ClipboardCheck, summary: "Contar por referencia, lote y caducidad después del corte; las diferencias se vuelven solicitudes de ajuste." };
+const AUTORIZAR: ScreenSeed = { slug: "autorizar", label: "Por autorizar", shortLabel: "Autorizar", icon: Stamp, summary: "Bandeja con ajustes de conteo, bajas de vencidos y cargas iniciales por aprobar o rechazar." };
 const EXISTENCIAS: ScreenSeed = { slug: "existencias", label: "Existencias", shortLabel: "Existencias", icon: Boxes, summary: "Piezas por sede, almacén, referencia y lote, con su caducidad. El valor se muestra solo si se pide." };
 const CADUCIDADES: ScreenSeed = { slug: "caducidades", label: "Caducidades", shortLabel: "Caducidades", icon: CalendarClock, summary: "Lotes vencidos y por vencer según los rangos de aviso, con filtro por sede y familia, y la baja de vencidos." };
 const RASTREO: ScreenSeed = { slug: "rastreo", label: "Rastreo de lote", shortLabel: "Rastreo", icon: ScanSearch, summary: "Buscar un lote o una referencia y ver dónde está cada pieza y toda su historia, para atender un retiro de producto." };
@@ -228,7 +228,7 @@ export function pendingCount(role: Role, slug: string, snapshot: Snapshot): numb
     case "caducidades":
       return role.profile === "compras" ? 0 : expiryAlerts(snapshot, site);
     case "autorizar":
-      return S.adjustments.filter((a) => a.status === "pending").length + S.initialLoads.filter((l) => l.status === "review").length;
+      return S.adjustments.filter((a) => a.status === "pending").length + (snapshot.pendingLoads ?? 0);
     case "requerimientos":
       return role.profile === "gerencia" ? S.requirements.filter((r) => r.status === "registered").length : 0;
     case "surtir":

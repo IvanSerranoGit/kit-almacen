@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { ProvisionalBadge } from "@/components/app/provisional-badge";
 import { StatusBadge } from "@/components/app/status-badge";
 import { VirtualList } from "@/components/app/virtual-list";
+import { WriteOffPanel } from "@/components/app/write-off-panel";
 import { Button } from "@/components/ui/button";
 
 const HELP: HelpItem[] = [
@@ -90,6 +91,8 @@ export function ExpiryScreen({ role }: { role: Role }) {
           <KpiStat key={r.limit} label={`Vencen en ${rangeLabel(index)}`} value={formatNumber(r.lots.length)} note={r.lots.length ? formatPieces(piecesOf(r.lots)) : "ningún lote"} />
         ))}
       </KpiRow>
+
+      {inScope.expired.length > 0 && <WriteOffPanel role={role} expired={inScope.expired} pending={pendingWriteOff} />}
 
       <FilterBar label="Filtros de caducidades">
         {network && <FilterSelect label="Sede" value={siteFilter} onChange={setSiteFilter} options={SITE_OPTIONS} className="col-span-2 md:w-48" />}
@@ -203,11 +206,6 @@ export function ExpiryScreen({ role }: { role: Role }) {
         </div>
       )}
 
-      {expired > 0 && (
-        <p className="pt-3 text-label text-pretty text-muted-foreground">
-          Un lote vencido no se puede surtir ni usar. Sale del inventario solo con una baja autorizada por Gerencia; la solicitud de baja llega con el bloque de inventarios y ajustes.
-        </p>
-      )}
     </>
   );
 }

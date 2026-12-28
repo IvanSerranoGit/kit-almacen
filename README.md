@@ -6,7 +6,7 @@ Muestra **existencias por sede, lote y caducidad**, lo que está por vencer y la
 
 No hay servidor ni base de datos: lo que se captura y lo que se configura se guarda en el navegador y se borra con «Restablecer la demo».
 
-Se construye por bloques (`docs/03-fases.md`) en la rama `diart`. Van terminados el bloque 1 (datos maestros, motor, perfiles con sede, Inicio de cada perfil, Sedes y Configuración) el bloque 2 (catálogo e importación desde Excel), el bloque 3 (existencias por lote, caducidades, rastreo de lote, movimientos y «Mostrar valor») y el bloque 4 (requerimientos ERP, surtido por lote, recepción con diferencia, remisión o salida por procedimiento y traspasos). Las demás pantallas dicen en qué bloque llegan. El kit genérico anterior sigue publicado desde la rama `desarrollo`.
+Se construye por bloques (`docs/03-fases.md`) en la rama `diart`. Van terminados el bloque 1 (datos maestros, motor, perfiles con sede, Inicio de cada perfil, Sedes y Configuración) el bloque 2 (catálogo e importación desde Excel), el bloque 3 (existencias por lote, caducidades, rastreo de lote, movimientos y «Mostrar valor»), el bloque 4 (requerimientos ERP, surtido por lote, recepción con diferencia, remisión o salida por procedimiento y traspasos) y el bloque 5 (conteo cíclico con calendario, solicitudes de ajuste, bajas de vencidos, carga inicial y bandeja «Por autorizar»). Las demás pantallas dicen en qué bloque llegan. El kit genérico anterior sigue publicado desde la rama `desarrollo`.
 
 ## Cómo correrla
 

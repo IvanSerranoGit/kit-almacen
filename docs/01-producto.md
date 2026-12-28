@@ -58,7 +58,7 @@ Las pantallas de cada perfil están en `lib/navigation.ts`, con el bloque en que
 - **Catálogo:** una referencia que ya existe se actualiza; una nueva se inserta.
 - **Existencias:** si la referencia es nueva y el renglón trae descripción y familia, el artículo se da de alta con la carga. Duplicado es la misma referencia con el mismo lote.
 - **Cada carga** queda con folio (IMP-0001), fecha, responsable y un reporte descargable de insertados, actualizados y rechazados.
-- **Existencia inicial:** exige archivo fuente, fecha de conteo, responsable y método de conciliación (texto libre; opciones **por confirmar**). Queda «En revisión» y no cambia el inventario hasta que Gerencia la autoriza (bloque 5).
+- **Existencia inicial:** exige archivo fuente, fecha de conteo, responsable y método de conciliación (texto libre; opciones **por confirmar**). Queda «En revisión» y no cambia el inventario hasta que Gerencia la autoriza en «Por autorizar».
 - La importación corre en un Web Worker. El archivo no sale del navegador.
 
 ## 4 ter. Existencias, caducidades y trazabilidad
@@ -67,7 +67,7 @@ Las pantallas de cada perfil están en `lib/navigation.ts`, con el bloque en que
 - **Alcance:** cada espacio consulta su sede; Gerencia y Compras, toda la red, con filtro de sede **(por confirmar)**.
 - **Mostrar valor:** interruptor apagado al entrar, compartido por existencias y catálogo. El valor usa el método de valuación de Configuración y siempre lleva «Por confirmar».
 - **Caducidades:** vencidos y un grupo por cada rango de aviso (cada rango excluye a los anteriores). La barra superior cuenta vencidos más el primer rango. Compras no tiene esta alerta.
-- **Lote vencido:** no se surte ni se usa; sale solo por baja autorizada (la solicitud llega en el bloque 5).
+- **Lote vencido:** no se surte ni se usa; sale solo por baja autorizada, que se pide desde Caducidades.
 - **Rastreo de lote:** búsqueda por lote, referencia o descripción, incluidos lotes agotados. Muestra dónde está hoy cada pieza (sede y almacén, en tránsito, diferencia por aclarar) y la historia completa: entrada, transferencias, recepciones, remisiones o salidas, y ajustes, con folio, fecha y responsable. La dirección de la página guarda el lote, para compartirla.
 - **Movimientos:** kardex con el saldo del lote y de la referencia en el almacén después de cada movimiento; búsqueda por referencia, lote o folio, y filtros de sede, tipo y periodo.
 
@@ -81,11 +81,20 @@ Las pantallas de cada perfil están en `lib/navigation.ts`, con el bloque en que
 - **Remisión por procedimiento / Salidas:** consumo por lote con el folio del procedimiento, sin datos de pacientes. En sedes con remisión pide la reposición a CEDIS; en sedes con transferencia solo descuenta.
 - **Traspasos:** el almacén de una sede envía material a otra, por lote; el destino lo recibe como cualquier transferencia. **Por confirmar:** quién los inicia y si requieren autorización (provisional: el almacén de origen, sin autorización previa).
 
+## 4 quinquies. Inventarios y ajustes
+
+- **Calendario de conteos:** cada sede cuenta una vez al mes, el día siguiente a su corte de servicio (configurable en Sedes, **por confirmar**). Conteo cíclico muestra el calendario de la sede; Por autorizar, el de toda la red.
+- **Conteo:** total o por familia. La lista trae cada lote con lo que dice el sistema y se cambia solo lo que no coincide **(mostrar la cantidad del sistema al contar: por confirmar)**. Se puede registrar un lote que no estaba en el sistema, con su caducidad.
+- **Solicitud de ajuste:** al aplicar el conteo, las diferencias por lote se piden como ajuste, con motivo obligatorio y evidencia opcional (en la demo se guarda solo el nombre del archivo).
+- **Baja de vencidos:** desde Caducidades, el almacén de la sede pide la baja del lote completo con motivo y evidencia opcional **(quién la pide: por confirmar)**. Solo procede con lotes vencidos y una solicitud a la vez por lote.
+- **Carga inicial:** la carga de existencias del asistente queda «En revisión» con sus cuatro datos. Al autorizarse, cada lote entra como saldo inicial de la sede.
+- **Por autorizar (Gerencia):** ajustes de conteo, bajas, ajustes por diferencias aclaradas y cargas iniciales. La existencia no cambia hasta aprobar; rechazar no la cambia. Queda la bitácora de quién pidió, quién decidió y cuándo.
+
 ## 5. Operaciones que se capturan
 
-Registrar requerimiento, autorizarlo, surtir y enviar (requerimiento o remisión), recibir transferencia, registrar consumo por procedimiento, enviar un traspaso entre sedes y aclarar una diferencia.
+Registrar requerimiento, autorizarlo, surtir y enviar (requerimiento o remisión), recibir transferencia, registrar consumo por procedimiento, enviar un traspaso entre sedes, aclarar una diferencia, aplicar un conteo, pedir una baja, y aprobar o rechazar ajustes, bajas y cargas iniciales.
 Se guardan en el navegador, se pueden deshacer y se borran con «Restablecer la demo». Una operación imposible (sin existencia, lote vencido, folio repetido) se rechaza con su motivo.
-Conteos, ajustes, bajas, cargas iniciales y compras se capturan en sus bloques (5 y 7).
+Las compras se capturan en su bloque (7).
 
 ## 6. Configuración «Por confirmar»
 

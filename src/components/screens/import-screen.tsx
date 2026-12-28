@@ -1,5 +1,6 @@
 "use client";
 
+import { useSnapshot } from "@/lib/store";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -137,6 +138,8 @@ function PreviewRows({ rows, catalogFamily }: { rows: RowResult[]; catalogFamily
 }
 
 function History({ imports }: { imports: ImportRecord[] }) {
+  const { S } = useSnapshot();
+  const decided = Object.fromEntries(S.initialLoads.map((l) => [l.folio, l.status]));
   if (!imports.length) return null;
   return (
     <section aria-labelledby="cargas" className="flex flex-col gap-3">
@@ -155,7 +158,7 @@ function History({ imports }: { imports: ImportRecord[] }) {
                 {formatDayTime(record.day, record.minute)} · {record.user} · {record.file} · {formatNumber(record.inserted)} insertados, {formatNumber(record.updated)} actualizados y {formatNumber(record.rejected)} rechazados
               </span>
             </span>
-            {record.load && <StatusBadge status="en-revision" />}
+            {record.load && <StatusBadge status={decided[record.folio] === "authorized" ? "aprobado" : decided[record.folio] === "rejected" ? "rechazado" : "en-revision"} label={decided[record.folio] === "authorized" ? "Autorizada" : decided[record.folio] === "rejected" ? "Rechazada" : undefined} />}
           </li>
         ))}
       </ul>

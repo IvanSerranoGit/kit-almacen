@@ -204,6 +204,8 @@ export interface Count extends DocumentBase {
   /** Solo los renglones con diferencia. */
   differences: CountLine[];
   adjustment?: string;
+  /** Capturado en la demo. */
+  captured?: boolean;
 }
 
 export type AdjustmentKind = "count" | "writeoff" | "difference";
@@ -245,6 +247,8 @@ export interface InitialLoad extends DocumentBase {
   pieces: number;
   status: "review" | "authorized" | "rejected";
   decided?: Stamp;
+  /** Capturada en la demo. */
+  captured?: boolean;
 }
 
 /** Bitácora de autorizaciones: quién decidió qué y cuándo. */
@@ -297,6 +301,35 @@ export type Operation =
   | (OperationBase & { kind: "RCP"; transfer: string; lines: (QtyLine & { lot: string })[] })
   | (OperationBase & { kind: "CON"; site: SiteKey; /** Remisión (pide reposición) o salida, según el flujo de la sede al capturar. */ remission: boolean; procedure: string; lines: PickLine[] })
   | (OperationBase & { kind: "TRA"; origin: SiteKey; dest: SiteKey; lines: PickLine[] })
+  | (OperationBase & {
+      kind: "CNT";
+      site: SiteKey;
+      scope: "total" | FamilyKey;
+      /** Lotes contados en total. */
+      counted: number;
+      /** Solo los lotes cuya cantidad contada difiere del sistema; con caducidad si el lote no estaba registrado. */
+      lines: { ref: string; lot: string; counted: number; expiry?: number }[];
+      reason: string;
+      evidence?: string;
+    })
+  | (OperationBase & { kind: "BAJ"; site: SiteKey; ref: string; lot: string; reason: string; evidence?: string })
+  | (OperationBase & { kind: "ADJ"; adjustment: string; approved: boolean })
+  | (OperationBase & {
+      kind: "CIN";
+      /** Folio de la carga en el historial de importaciones. */
+      load: string;
+      site: SiteKey;
+      file: string;
+      countDay: number;
+      responsible: string;
+      method: string;
+      requestedBy: string;
+      requestedDay: number;
+      requestedMinute: number;
+      rejected: number;
+      lots: { ref: string; lot: string; expiry: number; qty: number; cost: number | null }[];
+      approved: boolean;
+    })
   | (OperationBase & { kind: "DIF"; difference: string; /** Apareció en el origen (pide un ajuste de entrada) o se da por perdida. */ found: boolean });
 
 export type OperationKind = Operation["kind"];

@@ -19,6 +19,7 @@ export const PERMISSIONS: Permission[] = [
   { key: "receive", action: "Recibir transferencia", profiles: { almacen: true } },
   { key: "remission", action: "Registrar remisión por procedimiento", profiles: { almacen: true, servicio: true } },
   { key: "count", action: "Conteo físico", profiles: { cedis: true, almacen: true } },
+  { key: "writeoff", action: "Pedir baja de lote vencido", profiles: { cedis: true, almacen: true } },
   { key: "authorize-adjustment", action: "Autorizar ajustes, bajas y carga inicial", profiles: { gerencia: true } },
   { key: "purchase-requisition", action: "Requisición de compra", profiles: { cedis: true, gerencia: true } },
   { key: "purchase-order", action: "Orden de compra", profiles: { compras: true } },
