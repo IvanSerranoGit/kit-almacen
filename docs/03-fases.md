@@ -22,8 +22,8 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 | 3 · Existencias, caducidades y trazabilidad | Existencias por lote, «Por caducar», contador en la barra superior, rastreo de lote, movimientos, «Mostrar valor» | Terminado |
 | 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Terminado |
 | 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Terminado |
-| 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Terminado, en revisión |
-| 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Por construir |
+| 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Terminado |
+| 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Terminado, en revisión |
 | 8 · Conectividad y permisos | Estado de conexión, «Simular sin conexión», cola y sincronización; matriz de permisos aplicada pantalla por pantalla | Por construir |
 | 9 · Recorrido, QA final y publicación | Guía y recorrido de 11 pasos, prueba de punta a punta, Lighthouse, publicación | Por construir |
 
@@ -91,3 +91,14 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 - Los totales cuadran con el motor: existencias con las piezas de la red, consumos con remisiones y salidas, movimientos con el kardex (17,678), valor con el valor del inventario.
 - Una sede reporta solo lo suyo; Gerencia y Compras, toda la red.
 - Exportar a ALPHA: Excel de 11 hojas (con clave_alpha por llenar en catálogo, sedes y proveedores) y TXT de conteo por sede con referencia, lote, caducidad y cantidad.
+
+## Criterios de aceptación del bloque 7
+
+- Todo lo de compras lleva la etiqueta «Etapa 2».
+- Flujo completo con captura y deshacer: requisición del almacén (CEDIS o Gerencia) → orden registrada por Compras con su folio de ALPHA → recepción en CEDIS con referencia, lote, caducidad, cantidad y costo.
+- La app nunca genera una orden: solo propone la requisición con lo que está bajo mínimo en CEDIS, hasta el máximo y descontando lo ya pedido. Una requisición por proveedor.
+- Cada requisición muestra su seguimiento con los documentos ligados (requisición, orden, recepción).
+- Lo recibido entra al kardex de CEDIS como recepción de compra, con la orden como documento origen, y queda disponible para surtir.
+- Mínimos y máximos por artículo y sede en una tabla editable: unos 30 de ejemplo con «Ejemplo: por confirmar»; se editan, agregan, quitan y restablecen.
+- Las necesidades se calculan solo para artículos con nivel: bajo mínimo, cubierto con lo pedido o en nivel.
+- CEDIS y Gerencia no ven costos en compras; Compras sí.

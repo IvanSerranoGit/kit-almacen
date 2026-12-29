@@ -5,10 +5,17 @@ import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { DEFAULT_CONFIG, SITES, normalizeRanges, type Config, type SiteKey, type SiteSettings, type ValuationKey } from "@/lib/engine";
 
+import { isLevel, type Level, type LevelOverrides } from "@/lib/purchasing";
+
 export const CONFIG_STORAGE_KEY = "almacenes-demo:diart:configuracion:v1";
 
 interface ConfigState {
   config: Config;
+  /** Cambios a los mínimos y máximos de ejemplo, por `sede|referencia`; `null` quita el nivel. */
+  levels: LevelOverrides;
+  setLevel(site: SiteKey, ref: string, level: Level | null): void;
+  /** Regresa los mínimos y máximos a los de ejemplo. */
+  resetLevels(): void;
   setSite(site: SiteKey, settings: Partial<SiteSettings>): void;
   setExpiryRanges(ranges: number[]): void;
   setValuation(valuation: ValuationKey): void;
@@ -61,6 +68,13 @@ export const useConfig = create<ConfigState>()(
   persist(
     (set, get) => ({
       config: DEFAULT_CONFIG,
+      levels: {},
+      setLevel(site, ref, level) {
+        if (level === null || isLevel(level)) set({ levels: { ...get().levels, [`${site}|${ref}`]: level } });
+      },
+      resetLevels() {
+        set({ levels: {} });
+      },
       setSite(site, settings) {
         const config = get().config;
         set({ config: restore({ ...config, sites: { ...config.sites, [site]: { ...config.sites[site], ...settings } } }) });
@@ -73,17 +87,22 @@ export const useConfig = create<ConfigState>()(
         set({ config: { ...get().config, valuation } });
       },
       reset() {
-        set({ config: DEFAULT_CONFIG });
+        set({ config: DEFAULT_CONFIG, levels: {} });
       },
     }),
     {
       name: CONFIG_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(browserStorage),
-      partialize: (state) => ({ config: state.config }),
+      partialize: (state) => ({ config: state.config, levels: state.levels }),
       // Se lee después del primer render (ver StoreHydrator) para que coincida con el HTML estático.
       skipHydration: true,
-      merge: (persisted, current) => ({ ...current, config: restore((persisted as { config?: unknown } | null)?.config) }),
+      merge: (persisted, current) => {
+        const saved = persisted as { config?: unknown; levels?: unknown } | null;
+        const levels: LevelOverrides = {};
+        if (saved?.levels && typeof saved.levels === "object") for (const [key, level] of Object.entries(saved.levels)) if (level === null || isLevel(level)) levels[key] = level as Level | null;
+        return { ...current, config: restore(saved?.config), levels };
+      },
     },
   ),
 );

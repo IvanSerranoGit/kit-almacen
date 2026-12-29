@@ -128,9 +128,9 @@ const MOVIMIENTOS: ScreenSeed = { slug: "movimientos", label: "Movimientos", sho
 const CATALOGO: ScreenSeed = { slug: "catalogo", label: "Catálogo", shortLabel: "Catálogo", icon: BookOpen, block: 2, summary: "Catálogo de artículos con búsqueda por referencia o descripción, filtro por familia, ficha, alta y edición." };
 const IMPORTAR: ScreenSeed = { slug: "importar", label: "Importar desde Excel", shortLabel: "Importar", icon: FileUp, block: 2, summary: "Asistente de 5 pasos para cargar el catálogo o las existencias desde un Excel, aunque venga desordenado." };
 const REPORTES: ScreenSeed = { slug: "reportes", label: "Reportes", shortLabel: "Reportes", icon: ChartColumn, summary: "Existencias, caducidades, movimientos, traspasos, consumos y valor económico, con filtros y exportación a Excel." };
-const COMPRAS: ScreenSeed = { slug: "compras", label: "Compras", shortLabel: "Compras", icon: ShoppingCart, block: 7, stage2: true, summary: "Requisición de compra del almacén y recepción de cada orden, con referencia, lote, caducidad, cantidad y costo." };
-const ORDENES: ScreenSeed = { slug: "ordenes", label: "Órdenes de compra", shortLabel: "Órdenes", icon: ShoppingCart, block: 7, stage2: true, summary: "Relacionar cada orden emitida en ALPHA con su requisición y con su recepción en CEDIS." };
-const NECESIDADES: ScreenSeed = { slug: "necesidades", label: "Mínimos y máximos", shortLabel: "Mín. y máx.", icon: SlidersHorizontal, block: 7, stage2: true, summary: "Niveles por artículo y sede, y las necesidades de compra que salen de ellos. La app avisa y propone; no genera órdenes." };
+const COMPRAS: ScreenSeed = { slug: "compras", label: "Compras", shortLabel: "Compras", icon: ShoppingCart, stage2: true, summary: "Requisición de compra del almacén y recepción de cada orden, con referencia, lote, caducidad, cantidad y costo." };
+const ORDENES: ScreenSeed = { slug: "ordenes", label: "Órdenes de compra", shortLabel: "Órdenes", icon: ShoppingCart, stage2: true, summary: "Relacionar cada orden emitida en ALPHA con su requisición y con su recepción en CEDIS." };
+const NECESIDADES: ScreenSeed = { slug: "necesidades", label: "Mínimos y máximos", shortLabel: "Mín. y máx.", icon: SlidersHorizontal, stage2: true, summary: "Niveles por artículo y sede, y las necesidades de compra que salen de ellos. La app avisa y propone; no genera órdenes." };
 const SEDES: ScreenSeed = { slug: "sedes", label: "Sedes", shortLabel: "Sedes", icon: Building2 };
 const CONFIGURACION: ScreenSeed = { slug: "configuracion", label: "Configuración", shortLabel: "Configuración", icon: Settings2 };
 const EXPORTAR: ScreenSeed = { slug: "exportar", label: "Exportar a ALPHA", shortLabel: "Exportar", icon: FileSpreadsheet, summary: "El Excel y el TXT de conteo para cargar en ALPHA, y la importación de los requerimientos exportados del ERP." };
@@ -140,12 +140,14 @@ export const SCREENS: Record<ProfileKey, Screen[]> = {
     at(INICIO, "Hoy", true),
     at(AUTORIZAR, "Hoy", true),
     at(REQUERIMIENTOS, "Hoy", true),
+    at(COMPRAS, "Hoy"),
     at(EXISTENCIAS, "Consultas", true),
     at(CADUCIDADES, "Consultas"),
     at(RASTREO, "Consultas"),
     at(MOVIMIENTOS, "Consultas"),
     at(CATALOGO, "Consultas"),
     at(REPORTES, "Consultas"),
+    at(NECESIDADES, "Administración"),
     at(IMPORTAR, "Administración"),
     at(SEDES, "Administración"),
     at(CONFIGURACION, "Administración"),

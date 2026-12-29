@@ -743,6 +743,18 @@ export function build(ops: Operation[] = [], options: BuildOptions = {}): SimSta
   if (marina) supplyFromCedis(T, 455, "MAR", [{ type: "issue", folio: marina.folio }], marina.lines);
   issue(T, 470, "SAT", true, procedureFolio("SAT"), procedurePicks("SAT", T), SITE_BY_KEY.SAT.clerk);
 
+  // Compras (etapa 2): CEDIS pidió hoy lo que tiene más bajo de su proveedor principal; Compras todavía no emite la orden.
+  {
+    const supplier = SUPPLIERS[0].key;
+    const lines = active
+      .filter((item) => item.supplier === supplier && !(onOrder.get(item.ref) ?? 0))
+      .map((item) => ({ ref: item.ref, have: total(CEDIS, item.ref), target: par.get(key(CEDIS, item.ref))! }))
+      .sort((a, b) => a.have / a.target - b.have / b.target || (a.ref < b.ref ? -1 : 1))
+      .slice(0, 4)
+      .map((l) => ({ ref: l.ref, qty: Math.max(2, l.target - l.have) }));
+    purchaseRequisitions.push({ folio: nextFolio("RC", 4), day: T, minute: 500, user: SITE_BY_KEY[CEDIS].storekeeper, supplier, lines, status: "open" });
+  }
+
   const simulatedCount = movements.length;
 
   // ---------- Capturas de la demo, en el orden en que se hicieron ----------
@@ -899,6 +911,44 @@ export function build(ops: Operation[] = [], options: BuildOptions = {}): SimSta
             captured,
           });
           authorize(op.load, "initial-load", op.approved ? "approved" : "rejected", decided);
+          break;
+        }
+        case "RQC": {
+          const lines = op.lines.filter((l) => l.qty > 0 && ITEM_BY_REF[l.ref]);
+          if (!lines.length || !SUPPLIERS.some((s) => s.key === op.supplier)) throw new OperationRejected();
+          purchaseRequisitions.push({ folio: nextFolio("RC", 4), day: T, minute, user: op.user, supplier: op.supplier, lines, status: "open", captured });
+          break;
+        }
+        case "OCO": {
+          const r = purchaseRequisitions.find((x) => x.folio === op.requisition);
+          const folio = op.folio.trim().toUpperCase();
+          // La orden solo relaciona lo que pidió la requisición; el costo es el que negoció Compras.
+          const lines = op.lines.filter((l) => l.qty > 0 && l.cost > 0 && r?.lines.some((x) => x.ref === l.ref));
+          if (!r || r.status !== "open" || !folio || !lines.length || op.etaDay < T || purchaseOrders.some((o) => o.folio === folio)) throw new OperationRejected();
+          purchaseOrders.push({ folio, day: T, minute, user: op.user, supplier: r.supplier, requisition: r.folio, lines, status: "transit", etaDay: op.etaDay, captured });
+          r.status = "ordered";
+          r.order = folio;
+          break;
+        }
+        case "ENC": {
+          const o = purchaseOrders.find((x) => x.folio === op.order);
+          const lines = op.lines.filter((l) => l.qty > 0 && l.cost > 0 && l.lot.trim() && o?.lines.some((x) => x.ref === l.ref));
+          if (!o || o.status !== "transit" || !lines.length) throw new OperationRejected();
+          const folio = nextFolio("EC");
+          for (const l of lines) {
+            const lot = l.lot.trim().toUpperCase();
+            const known = lots.get(key(l.ref, lot));
+            const entry = known ?? { ref: l.ref, lot, expiry: l.expiry, cost: l.cost, entryDay: T, entered: 0 };
+            if (!known) lots.set(key(l.ref, lot), entry);
+            entry.entered += l.qty;
+            put(CEDIS, l.ref, lot, entry.expiry, l.qty, l.cost);
+            push({ day: T, minute, folio, type: "ENT", site: CEDIS, ref: l.ref, lot, expiry: entry.expiry, qty: l.qty, cost: l.cost, user: op.user, source: o.folio, captured });
+          }
+          o.status = "received";
+          o.receivedDay = T;
+          o.receipt = folio;
+          const r = purchaseRequisitions.find((x) => x.folio === o.requisition);
+          if (r) r.status = "received";
           break;
         }
         case "DIF": {

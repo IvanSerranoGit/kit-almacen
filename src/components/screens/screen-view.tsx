@@ -42,6 +42,8 @@ const CountScreen = dynamic(() => import("@/components/screens/count-screen").th
 const ApprovalsScreen = dynamic(() => import("@/components/screens/approvals-screen").then((m) => m.ApprovalsScreen), { loading: ScreenSkeleton });
 const ReportsScreen = dynamic(() => import("@/components/screens/reports-screen").then((m) => m.ReportsScreen), { loading: ScreenSkeleton });
 const ExportScreen = dynamic(() => import("@/components/screens/export-screen").then((m) => m.ExportScreen), { loading: ScreenSkeleton });
+const PurchasesScreen = dynamic(() => import("@/components/screens/purchases-screen").then((m) => m.PurchasesScreen), { loading: ScreenSkeleton });
+const LevelsScreen = dynamic(() => import("@/components/screens/levels-screen").then((m) => m.LevelsScreen), { loading: ScreenSkeleton });
 const UpcomingScreen = dynamic(() => import("@/components/screens/upcoming-screen").then((m) => m.UpcomingScreen), { loading: ScreenSkeleton });
 
 /** Elige la pantalla según el perfil y la ruta. */
@@ -73,6 +75,8 @@ export function ScreenView({ role: roleKey, slug }: { role: RoleKey; slug: strin
   if (slug === "autorizar") return <ApprovalsScreen role={role} />;
   if (slug === "reportes") return <ReportsScreen role={role} />;
   if (slug === "exportar") return <ExportScreen role={role} />;
+  if (slug === "compras" || slug === "ordenes") return <PurchasesScreen role={role} />;
+  if (slug === "necesidades") return <LevelsScreen role={role} />;
   // Lo demás se entrega en los bloques siguientes.
   return <UpcomingScreen role={role} screen={screen} />;
 }

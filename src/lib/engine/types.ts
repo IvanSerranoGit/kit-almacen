@@ -293,6 +293,7 @@ export type PickLine = QtyLine & { lot?: string };
  * REQ registrar requerimiento ERP · AUT autorizarlo · SURT surtir y enviar ·
  * RCP recibir una transferencia · CON remisión o salida por procedimiento ·
  * TRA traspaso directo entre sedes · DIF aclarar una diferencia de recepción.
+ * Compras (etapa 2): RQC requisición de compra · OCO orden de compra con folio de ALPHA · ENC recepción de compra en CEDIS.
  */
 export type Operation =
   | (OperationBase & { kind: "REQ"; site: SiteKey; folio: string; lines: QtyLine[]; origin?: "manual" | "import" })
@@ -330,6 +331,9 @@ export type Operation =
       lots: { ref: string; lot: string; expiry: number; qty: number; cost: number | null }[];
       approved: boolean;
     })
+  | (OperationBase & { kind: "RQC"; supplier: SupplierKey; lines: QtyLine[] })
+  | (OperationBase & { kind: "OCO"; requisition: string; /** Folio con que ALPHA emitió la orden. */ folio: string; etaDay: number; lines: (QtyLine & { cost: number })[] })
+  | (OperationBase & { kind: "ENC"; order: string; lines: { ref: string; lot: string; expiry: number; qty: number; cost: number }[] })
   | (OperationBase & { kind: "DIF"; difference: string; /** Apareció en el origen (pide un ajuste de entrada) o se da por perdida. */ found: boolean });
 
 export type OperationKind = Operation["kind"];

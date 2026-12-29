@@ -110,6 +110,21 @@ La lista completa de pendientes, con su valor provisional y quién lo define, es
 - **Exportar a ALPHA (Gerencia):** Excel neutro de 11 hojas (movimientos, requerimientos, transferencias, consumos, existencias, conteos, ajustes, catálogo, sedes, proveedores y diccionario) y TXT de conteo por sede (`referencia`, `lote`, `caducidad`, `cantidad`, con tabuladores). Catálogo, sedes y proveedores llevan `clave_alpha` vacía para que DIART la llene. El formato lo debe confirmar Castelec.
 - **Requerimientos desde ALPHA:** el camino contrario; la sede carga el archivo del ERP al registrar el requerimiento (formato provisional).
 
+## 7 bis. Compras (etapa 2)
+
+- **Requisición:** la crean el almacenista de CEDIS o Gerencia. Arranca con la propuesta (lo que está bajo mínimo en CEDIS) y se puede cambiar. Al crearla se separa en una requisición por proveedor.
+- **Orden de compra:** Compras la emite en ALPHA y aquí registra su folio, la llegada estimada y el costo por pieza. Las cantidades son las de la requisición. La app nunca genera la orden **(por confirmar)**.
+- **Recepción de compra:** el almacenista de CEDIS captura por renglón lote, caducidad, cantidad y costo. No se recibe material vencido. Una recepción cierra la orden, con un lote por renglón **(por confirmar)**.
+- **Estados de la requisición:** sin orden → con orden, por llegar → recibida.
+- **Mínimos y máximos:** por artículo y sede, editables por Compras y Gerencia **(por confirmar)**. El máximo debe ser mayor que el mínimo. Hay unos 30 de ejemplo.
+- **Necesidades:** solo para artículos con nivel. Bajo mínimo: la existencia utilizable más lo que viene en camino no alcanza el mínimo; la propuesta es lo que falta para el máximo. Cubierto: bajo mínimo, pero lo pedido lo cubre.
+- **Sedes:** lo que falta en una sede lo repone CEDIS; solo se compra lo que falta en CEDIS **(por confirmar)**.
+- **Costos:** en compras solo los ve Compras.
+
+### Escenario de compras (etapa 2)
+
+Hoy CEDIS tiene una requisición de compra abierta, sin orden, con 4 artículos de su proveedor principal, además de las órdenes que ya vienen en camino.
+
 ## 8. Guía y recorrido
 
 La guía («?») explica la demo, la red, los perfiles, el avance por bloques, los pendientes de DIART y los conceptos. El recorrido de presentación de 11 pasos se construye en el bloque 9.
