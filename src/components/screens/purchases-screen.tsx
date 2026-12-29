@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, PackageCheck, Plus, ShoppingCart, X } from "lucide-react";
 import { capture } from "@/lib/capture";
 import { useCatalog } from "@/lib/catalog-store";
-import { useConfig } from "@/lib/config-store";
+import { useCan, useConfig } from "@/lib/config-store";
 import { dayOfIso } from "@/lib/counts";
 import { ITEM_BY_REF, SUPPLIERS, SUPPLIER_BY_KEY, TODAY, isoDate, type PurchaseOrder, type PurchaseRequisition, type SupplierKey } from "@/lib/engine";
 import { countOf, formatDay, formatDayTime, formatMoneyExact, formatNumber, formatPieces, formatRelativeDay } from "@/lib/format";
@@ -371,9 +371,9 @@ function PurchaseDetail({ r, order, showCost, action }: { r: PurchaseRequisition
  */
 export function PurchasesScreen({ role }: { role: Role }) {
   const { S } = useSnapshot();
-  const canRequest = role.profile === "cedis" || role.profile === "gerencia";
-  const canOrder = role.profile === "compras";
-  const canReceive = role.profile === "cedis";
+  const canRequest = useCan(role.profile, "purchase-requisition");
+  const canOrder = useCan(role.profile, "purchase-order");
+  const canReceive = useCan(role.profile, "purchase-receipt");
 
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -395,7 +395,7 @@ export function PurchasesScreen({ role }: { role: Role }) {
   return (
     <>
       <PageHeader
-        title={canOrder ? "Órdenes de compra" : "Compras"}
+        title={role.profile === "compras" ? "Órdenes de compra" : "Compras"}
         help={HELP}
         description={
           <span className="flex flex-wrap items-center gap-2">
@@ -523,7 +523,7 @@ export function PurchasesScreen({ role }: { role: Role }) {
                 <PurchaseDetail
                   r={selected}
                   order={selectedOrder}
-                  showCost={canOrder}
+                  showCost={role.profile === "compras"}
                   action={
                     canOrder && selected.status === "open" ? (
                       <Button size="lg" onClick={() => setPanel({ mode: "order", folio: selected.folio })}>

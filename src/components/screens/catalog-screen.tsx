@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/lib/config-store";
 import { useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
@@ -195,7 +196,7 @@ export function CatalogScreen({ role }: { role: Role }) {
   const { C } = useSnapshot();
   const showValue = useUi((state) => state.showValue);
   // Alta y edición: los perfiles que también importan (Gerencia y CEDIS). Por confirmar con la matriz de permisos.
-  const canEdit = role.profile === "gerencia" || role.profile === "cedis";
+  const canEdit = useCan(role.profile, "catalog");
 
   const [query, setQuery] = useState("");
   const [family, setFamily] = useState<FamilyFilter>("all");

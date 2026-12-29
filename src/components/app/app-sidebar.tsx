@@ -29,7 +29,8 @@ const GROUPS: ScreenGroup[] = ["Hoy", "Consultas", "Administración"];
 export function AppSidebar({ role, current }: { role: Role; current?: string }) {
   const snapshot = useSnapshot();
   const config = useConfig((state) => state.config);
-  const screens = screensOf(role, config);
+  const permissions = useConfig((state) => state.permissions);
+  const screens = screensOf(role, config, permissions);
 
   return (
     <Sidebar collapsible="icon">

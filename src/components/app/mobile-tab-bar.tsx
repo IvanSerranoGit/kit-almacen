@@ -29,7 +29,8 @@ export function MobileTabBar({ role, current }: { role: Role; current?: string }
   const snapshot = useSnapshot();
   const setGuideOpen = useUi((state) => state.setGuideOpen);
   const config = useConfig((state) => state.config);
-  const screens = screensOf(role, config);
+  const permissions = useConfig((state) => state.permissions);
+  const screens = screensOf(role, config, permissions);
   const tabs = screens.filter((screen) => screen.tab);
   const more = screens.filter((screen) => !screen.tab);
   const moreActive = more.some((screen) => screen.slug === current);

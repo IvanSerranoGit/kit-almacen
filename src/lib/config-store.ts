@@ -6,6 +6,8 @@ import { createJSONStorage, persist, type StateStorage } from "zustand/middlewar
 import { DEFAULT_CONFIG, SITES, normalizeRanges, type Config, type SiteKey, type SiteSettings, type ValuationKey } from "@/lib/engine";
 
 import { isLevel, type Level, type LevelOverrides } from "@/lib/purchasing";
+import { can, type PermissionOverrides } from "@/lib/permissions";
+import type { ProfileKey } from "@/lib/navigation";
 
 export const CONFIG_STORAGE_KEY = "almacenes-demo:diart:configuracion:v1";
 
@@ -14,6 +16,10 @@ interface ConfigState {
   /** Cambios a los mínimos y máximos de ejemplo, por `sede|referencia`; `null` quita el nivel. */
   levels: LevelOverrides;
   setLevel(site: SiteKey, ref: string, level: Level | null): void;
+  /** Cambios a la matriz de permisos propuesta, por `permiso|perfil`. */
+  permissions: PermissionOverrides;
+  setPermission(key: string, profile: ProfileKey, allowed: boolean): void;
+  resetPermissions(): void;
   /** Regresa los mínimos y máximos a los de ejemplo. */
   resetLevels(): void;
   setSite(site: SiteKey, settings: Partial<SiteSettings>): void;
@@ -72,6 +78,13 @@ export const useConfig = create<ConfigState>()(
       setLevel(site, ref, level) {
         if (level === null || isLevel(level)) set({ levels: { ...get().levels, [`${site}|${ref}`]: level } });
       },
+      permissions: {},
+      setPermission(key, profile, allowed) {
+        set({ permissions: { ...get().permissions, [`${key}|${profile}`]: allowed } });
+      },
+      resetPermissions() {
+        set({ permissions: {} });
+      },
       resetLevels() {
         set({ levels: {} });
       },
@@ -87,21 +100,23 @@ export const useConfig = create<ConfigState>()(
         set({ config: { ...get().config, valuation } });
       },
       reset() {
-        set({ config: DEFAULT_CONFIG, levels: {} });
+        set({ config: DEFAULT_CONFIG, levels: {}, permissions: {} });
       },
     }),
     {
       name: CONFIG_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(browserStorage),
-      partialize: (state) => ({ config: state.config, levels: state.levels }),
+      partialize: (state) => ({ config: state.config, levels: state.levels, permissions: state.permissions }),
       // Se lee después del primer render (ver StoreHydrator) para que coincida con el HTML estático.
       skipHydration: true,
       merge: (persisted, current) => {
-        const saved = persisted as { config?: unknown; levels?: unknown } | null;
+        const saved = persisted as { config?: unknown; levels?: unknown; permissions?: unknown } | null;
+        const permissions: PermissionOverrides = {};
+        if (saved?.permissions && typeof saved.permissions === "object") for (const [key, value] of Object.entries(saved.permissions)) if (typeof value === "boolean") permissions[key] = value;
         const levels: LevelOverrides = {};
         if (saved?.levels && typeof saved.levels === "object") for (const [key, level] of Object.entries(saved.levels)) if (level === null || isLevel(level)) levels[key] = level as Level | null;
-        return { ...current, config: restore(saved?.config), levels };
+        return { ...current, config: restore(saved?.config), levels, permissions };
       },
     },
   ),
@@ -109,3 +124,6 @@ export const useConfig = create<ConfigState>()(
 
 /** Verdadero si algún valor ya no es el provisional. */
 export const isConfigChanged = (config: Config): boolean => JSON.stringify(config) !== JSON.stringify(DEFAULT_CONFIG);
+
+/** Verdadero si el perfil tiene el permiso, con los cambios hechos en Configuración. */
+export const useCan = (profile: ProfileKey, key: string): boolean => useConfig((state) => can(profile, key, state.permissions));

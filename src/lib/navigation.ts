@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { BRANCHES, CEDIS, MANAGER_USER, PURCHASING_USER, SITE_BY_KEY, type Config, type FlowKey, type SiteKey } from "@/lib/engine";
+import { canOpen, type PermissionOverrides } from "@/lib/permissions";
 import type { Snapshot } from "@/lib/store";
 
 /** Los 5 perfiles propuestos a DIART (por confirmar). */
@@ -204,14 +205,17 @@ export const flowOf = (role: Role, config: Config): FlowKey | null => (role.site
  * Pantallas del espacio. La de consumo cambia de nombre con el flujo de la sede:
  * remisión por procedimiento donde la reposición es por remisión, salida donde es por transferencia.
  */
-export function screensOf(role: Role, config: Config): Screen[] {
-  if (flowOf(role, config) !== "remission") return SCREENS[role.profile];
-  return SCREENS[role.profile].map((s) =>
+export function screensOf(role: Role, config: Config, permissions?: PermissionOverrides): Screen[] {
+  // Con la matriz, las pantallas de captura solo aparecen si el perfil tiene su permiso.
+  const screens = permissions ? SCREENS[role.profile].filter((s) => canOpen(role.profile, s.slug, permissions)) : SCREENS[role.profile];
+  if (flowOf(role, config) !== "remission") return screens;
+  return screens.map((s) =>
     s.slug === "salidas"
       ? { ...s, label: "Remisión por procedimiento", shortLabel: "Remisión", summary: "Registrar la remisión de cada procedimiento, por lote y con su folio, sin datos de pacientes. Cada remisión pide su reposición a CEDIS." }
       : s,
   );
 }
+/** Busca la pantalla aunque el perfil ya no tenga su permiso: la ruta existe y explica por qué no se puede usar. */
 export const findScreen = (role: Role, slug: string, config: Config): Screen | undefined => screensOf(role, config).find((s) => s.slug === slug);
 export const screenHref = (role: RoleKey, slug: string): string => `/${role}/${slug}/`;
 

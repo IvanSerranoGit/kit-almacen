@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useConfig } from "@/lib/config-store";
+import { canOpen } from "@/lib/permissions";
 import { ROLE_BY_KEY, findScreen, type RoleKey } from "@/lib/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -44,6 +45,7 @@ const ReportsScreen = dynamic(() => import("@/components/screens/reports-screen"
 const ExportScreen = dynamic(() => import("@/components/screens/export-screen").then((m) => m.ExportScreen), { loading: ScreenSkeleton });
 const PurchasesScreen = dynamic(() => import("@/components/screens/purchases-screen").then((m) => m.PurchasesScreen), { loading: ScreenSkeleton });
 const LevelsScreen = dynamic(() => import("@/components/screens/levels-screen").then((m) => m.LevelsScreen), { loading: ScreenSkeleton });
+const RestrictedScreen = dynamic(() => import("@/components/screens/restricted-screen").then((m) => m.RestrictedScreen), { loading: ScreenSkeleton });
 const UpcomingScreen = dynamic(() => import("@/components/screens/upcoming-screen").then((m) => m.UpcomingScreen), { loading: ScreenSkeleton });
 
 /** Elige la pantalla según el perfil y la ruta. */
@@ -51,6 +53,9 @@ export function ScreenView({ role: roleKey, slug }: { role: RoleKey; slug: strin
   const role = ROLE_BY_KEY[roleKey];
   const config = useConfig((state) => state.config);
   const screen = findScreen(role, slug, config)!;
+  const permissions = useConfig((state) => state.permissions);
+
+  if (!canOpen(role.profile, slug, permissions)) return <RestrictedScreen role={role} screen={screen} />;
 
   if (slug === "inicio") {
     if (role.profile === "gerencia") return <ManagerHome role={role} />;

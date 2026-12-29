@@ -62,7 +62,8 @@ export function SiteHome({ role }: { role: Role }) {
   const expired = C.expiry.expired.filter((l) => l.site === site);
   const firstRange = C.expiry.ranges[0];
   const expiring = firstRange?.lots.filter((l) => l.site === site) ?? [];
-  const canReceive = can(role.profile, "receive");
+  const permissions = useConfig((state) => state.permissions);
+  const canReceive = can(role.profile, "receive", permissions);
   const arriving = data.toReceive.reduce((t, x) => t + piecesOf(x.lines), 0);
 
   const pending: PendingItem[] = [
@@ -98,7 +99,7 @@ export function SiteHome({ role }: { role: Role }) {
       meta: `${countOf(r.lines.length, "renglón", "renglones")} · ${formatPieces(piecesOf(r.lines))} · registrado ${formatRelativeDay(r.day)}`,
       action: { label: "Ver requerimiento", href: href("requerimientos") },
     })),
-    ...(can(role.profile, "count")
+    ...(can(role.profile, "count", permissions)
       ? data.adjustments.map((a) => ({
           key: a.folio,
           icon: Stamp,

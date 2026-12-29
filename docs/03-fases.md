@@ -23,8 +23,8 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 | 4 · Requerimientos y surtido | Registro del requerimiento ERP, autorización, surtido con elección de lotes, transferencia, remisión, recepción con diferencia, traspasos | Terminado |
 | 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Terminado |
 | 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Terminado |
-| 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Terminado, en revisión |
-| 8 · Conectividad y permisos | Estado de conexión, «Simular sin conexión», cola y sincronización; matriz de permisos aplicada pantalla por pantalla | Por construir |
+| 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Terminado |
+| 8 · Conectividad y permisos | Estado de conexión, «Simular sin conexión», cola y sincronización; matriz de permisos aplicada pantalla por pantalla | Terminado, en revisión |
 | 9 · Recorrido, QA final y publicación | Guía y recorrido de 11 pasos, prueba de punta a punta, Lighthouse, publicación | Por construir |
 
 ## Criterios de aceptación del bloque 1
@@ -102,3 +102,14 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 - Mínimos y máximos por artículo y sede en una tabla editable: unos 30 de ejemplo con «Ejemplo: por confirmar»; se editan, agregan, quitan y restablecen.
 - Las necesidades se calculan solo para artículos con nivel: bajo mínimo, cubierto con lo pedido o en nivel.
 - CEDIS y Gerencia no ven costos en compras; Compras sí.
+
+## Criterios de aceptación del bloque 8
+
+- La barra superior muestra el estado de conexión de cada espacio. Texcoco (sin internet, por confirmar) arranca sin conexión; los demás, en línea.
+- «Simular sin conexión» funciona en cualquier espacio.
+- Sin conexión, lo capturado se guarda en ese dispositivo, entra a una cola visible y los demás perfiles no lo ven.
+- Al reconectar, la cola se envía sola (o con «Sincronizar ahora») y los demás perfiles ya lo ven. Lo que ya no procede se descarta con aviso.
+- Deshacer y restablecer también limpian la cola.
+- La matriz de permisos es un dato editable en Configuración; cada pantalla la obedece al momento.
+- Sin su permiso, una pantalla de captura sale del menú y, si se abre por su liga, explica por qué no se puede usar.
+- Un permiso solo se puede dar a un perfil que tenga la pantalla donde se hace.

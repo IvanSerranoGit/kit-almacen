@@ -21,6 +21,7 @@ export function CommandMenu({ role }: { role: Role }) {
   const setResetOpen = useUi((state) => state.setResetOpen);
   const captured = useOperations((state) => state.ops.length);
   const config = useConfig((state) => state.config);
+  const permissions = useConfig((state) => state.permissions);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -55,7 +56,7 @@ export function CommandMenu({ role }: { role: Role }) {
         <CommandList className="max-h-[min(60dvh,26rem)]">
           <CommandEmpty>Nada coincide. Prueba con el nombre de una pantalla, de un perfil o de una sede, como León.</CommandEmpty>
           <CommandGroup heading={`Pantallas de ${role.title}`}>
-            {screensOf(role, config).map((screen) => {
+            {screensOf(role, config, permissions).map((screen) => {
               const Icon = screen.icon;
               return (
                 <CommandItem key={screen.slug} value={`pantalla ${screen.label}`} onSelect={() => go(screenHref(role.key, screen.slug))} className={itemClass}>

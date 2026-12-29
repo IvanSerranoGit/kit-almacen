@@ -10,6 +10,7 @@ import { hasScreen } from "@/lib/scope";
 import { useSnapshot } from "@/lib/store";
 import { useUi } from "@/lib/ui-store";
 import { cn } from "@/lib/utils";
+import { ConnectionStatus } from "@/components/app/connection-status";
 import { MobileRoleSwitcher } from "@/components/app/role-switcher";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -75,10 +76,10 @@ export function TopBar({ role, screen }: { role: Role; screen?: Screen }) {
         <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
         <Breadcrumb aria-label="Ubicación" className="min-w-0">
           <BreadcrumbList className="flex-nowrap">
-            <BreadcrumbItem className="truncate">{role.title}</BreadcrumbItem>
+            <BreadcrumbItem className="truncate max-lg:hidden">{role.title}</BreadcrumbItem>
             {screen && (
               <>
-                <BreadcrumbSeparator />
+                <BreadcrumbSeparator className="max-lg:hidden" />
                 <BreadcrumbItem>
                   <BreadcrumbPage className="truncate">{screen.label}</BreadcrumbPage>
                 </BreadcrumbItem>
@@ -106,6 +107,7 @@ export function TopBar({ role, screen }: { role: Role; screen?: Screen }) {
         <Search aria-hidden />
       </Button>
 
+      <ConnectionStatus role={role} />
       {hasScreen(role, "caducidades") && <ExpiryCounter role={role} />}
       <Tooltip>
         <TooltipTrigger asChild>

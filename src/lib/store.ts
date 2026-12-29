@@ -3,6 +3,8 @@
 
 import { useCatalogStore } from "@/lib/catalog-store";
 import { useMemo, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { useConnection } from "@/lib/connection-store";
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { build, calc, type Calc, type Config, type Operation, type SimState } from "@/lib/engine";
@@ -27,7 +29,12 @@ interface OperationsState {
    * Registra una o varias operaciones como un solo grupo (se deshacen juntas).
    * Devuelve cuántas no procedieron, por ejemplo por falta de existencia.
    */
-  addOps(ops: NewOperation[]): { rejected: number };
+  addOps(ops: NewOperation[]): { rejected: number; group: number };
+  /**
+   * Envía lo capturado sin conexión: esos grupos pasan al final, como si llegaran ahora,
+   * y lo que ya no procede se descarta. Devuelve cuántas operaciones no procedieron.
+   */
+  sync(groups: number[]): { rejected: number };
   /** Quita el último grupo capturado. Devuelve falso si no había nada. */
   undo(): boolean;
   /** Borra todas las capturas y vuelve a los datos originales. */
@@ -81,6 +88,14 @@ export const useOperations = create<OperationsState>()(
         // Igual que la demo original: lo que no procede no se guarda.
         const ops = S.rejected.length ? candidate.filter((op) => !S.rejected.includes(op)) : candidate;
         set({ ops });
+        return { rejected: S.rejected.length, group };
+      },
+      sync(groups) {
+        const queued = get().ops.filter((op) => groups.includes(op.group!));
+        if (!queued.length) return { rejected: 0 };
+        const candidate = [...get().ops.filter((op) => !groups.includes(op.group!)), ...queued];
+        const { S } = snapshotOf(candidate);
+        set({ ops: S.rejected.length ? candidate.filter((op) => !S.rejected.includes(op)) : candidate });
         return { rejected: S.rejected.length };
       },
       undo() {
@@ -114,7 +129,16 @@ export const useOperations = create<OperationsState>()(
 
 /** Simulación y cálculos al día de trabajo, con las capturas aplicadas. */
 export function useSnapshot(): Snapshot {
-  const ops = useOperations((state) => state.ops);
+  const all = useOperations((state) => state.ops);
+  const queue = useConnection((state) => state.queue);
+  // Lo que otro espacio capturó sin conexión todavía no llega: este espacio no lo ve.
+  const here = usePathname()?.split("/")[1] ?? "";
+  const hidden = queue.filter((q) => q.role !== here).map((q) => q.group).join(",");
+  const ops = useMemo(() => {
+    if (!hidden) return all;
+    const groups = new Set(hidden.split(",").map(Number));
+    return all.filter((op) => !groups.has(op.group!));
+  }, [all, hidden]);
   const config = useConfig((state) => state.config);
   const imports = useCatalogStore((state) => state.imports);
   return useMemo(() => {

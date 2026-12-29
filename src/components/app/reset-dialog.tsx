@@ -1,5 +1,6 @@
 "use client";
 
+import { useConnection } from "@/lib/connection-store";
 import { toast } from "sonner";
 import { formatNumber } from "@/lib/format";
 import { isCatalogChanged, useCatalogStore } from "@/lib/catalog-store";
@@ -49,6 +50,7 @@ export function ResetDialog() {
               reset();
               useConfig.getState().reset();
               useCatalogStore.getState().reset();
+              useConnection.getState().reset();
               setOpen(false);
               toast("La demo volvió a sus datos originales");
             }}

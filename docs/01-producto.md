@@ -121,6 +121,15 @@ La lista completa de pendientes, con su valor provisional y quién lo define, es
 - **Sedes:** lo que falta en una sede lo repone CEDIS; solo se compra lo que falta en CEDIS **(por confirmar)**.
 - **Costos:** en compras solo los ve Compras.
 
+## 7 ter. Conectividad y permisos
+
+- **Dispositivo:** cada espacio (perfil y sede) hace de dispositivo. Su estado de conexión sale de la conectividad de la sede (**por confirmar**): sin internet arranca sin conexión.
+- **Sin conexión:** todo se puede capturar; queda guardado en el dispositivo, en una cola, y los demás perfiles no lo ven (**por confirmar**).
+- **Sincronización:** al reconectar, la cola se envía en orden, como si llegara en ese momento. Si algo ya no procede (por ejemplo, la existencia cambió o el folio ya existe), se descarta y se avisa (**por confirmar**).
+- **Simular sin conexión:** disponible en cualquier espacio desde el estado de conexión.
+- **Permisos:** la matriz vive en `lib/permissions.ts` y se edita en Configuración. Las pantallas de captura (surtir, recibir, remisión, traspasos, conteo y por autorizar) dependen de un permiso; las demás lo aplican por acción.
+- **Renglones que propone la demo** (no venían en la matriz de DIART): traspaso entre sedes, baja de vencidos, catálogo, y mínimos y máximos.
+
 ### Escenario de compras (etapa 2)
 
 Hoy CEDIS tiene una requisición de compra abierta, sin orden, con 4 artículos de su proveedor principal, además de las órdenes que ya vienen en camino.

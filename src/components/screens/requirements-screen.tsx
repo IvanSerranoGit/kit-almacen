@@ -5,6 +5,7 @@ import { ChevronRight, ClipboardList, FileUp, Plus, Stamp, X } from "lucide-reac
 import { toast } from "sonner";
 import { capture } from "@/lib/capture";
 import { useCatalog } from "@/lib/catalog-store";
+import { useCan } from "@/lib/config-store";
 import { ITEM_BY_REF, SITE_BY_KEY, TODAY, type Requirement, type RequirementStatus } from "@/lib/engine";
 import { countOf, formatDayTime, formatNumber, formatPieces } from "@/lib/format";
 import { parseRequirement } from "@/lib/import/requirement";
@@ -259,8 +260,8 @@ function RequirementDetail({ r, canAuthorize, person, onDone }: { r: Requirement
 export function RequirementsScreen({ role }: { role: Role }) {
   const { S } = useSnapshot();
   const network = seesNetwork(role);
-  const canRegister = role.profile === "almacen" || role.profile === "servicio";
-  const canAuthorize = role.profile === "gerencia";
+  const canRegister = useCan(role.profile, "requirement") && role.site !== null;
+  const canAuthorize = useCan(role.profile, "authorize-requirement");
 
   const [query, setQuery] = useState("");
   const [siteFilter, setSiteFilter] = useState<SiteFilter>("all");

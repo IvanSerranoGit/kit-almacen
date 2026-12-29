@@ -55,7 +55,8 @@ src/
   lib/download.ts    descarga de Excel y de texto
   lib/scope.ts       alcance de las consultas por espacio (su sede o toda la red)
   lib/navigation.ts  perfiles, sedes, espacios y pantallas de cada uno
-  lib/permissions.ts matriz de permisos propuesta
+  lib/permissions.ts matriz de permisos propuesta, editable en Configuración
+  lib/connection-store.ts  estado de conexión por espacio y cola de lo capturado sin conexión (persist)
   lib/open-items.ts  pendientes de DIART y su valor provisional
   lib/format.ts      fechas, moneda, plurales y unidades
   app/(app)/[rol]/...   rutas por espacio (perfil + sede) y pantalla

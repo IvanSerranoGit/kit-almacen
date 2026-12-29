@@ -1,5 +1,6 @@
 "use client";
 
+import { useCan } from "@/lib/config-store";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { capture } from "@/lib/capture";
@@ -7,7 +8,6 @@ import { useCatalog } from "@/lib/catalog-store";
 import { SITE_BY_KEY, type LotRow } from "@/lib/engine";
 import { formatDay, formatPieces } from "@/lib/format";
 import type { Role } from "@/lib/navigation";
-import { can } from "@/lib/permissions";
 import { EvidenceField } from "@/components/app/evidence-field";
 import { FormField } from "@/components/app/form-field";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -32,7 +32,7 @@ export function WriteOffPanel({ role, expired, pending }: WriteOffPanelProps) {
   const [reason, setReason] = useState("");
   const [evidence, setEvidence] = useState<string>();
   const [tried, setTried] = useState(false);
-  const allowed = can(role.profile, "writeoff");
+  const allowed = useCan(role.profile, "writeoff");
   const error = reason.trim() ? undefined : "Anota el motivo de la baja.";
   const close = () => {
     setTarget(null);

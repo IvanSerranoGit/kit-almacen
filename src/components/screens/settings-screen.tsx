@@ -1,14 +1,15 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useConfig } from "@/lib/config-store";
 import { DEFAULT_CONFIG, TODAY, normalizeRanges, type ValuationKey } from "@/lib/engine";
 import { countOf, formatDay, formatMoney } from "@/lib/format";
-import { PROFILES } from "@/lib/navigation";
+import { PROFILES, type Profile } from "@/lib/navigation";
 import { OPEN_ITEMS } from "@/lib/open-items";
-import { PERMISSIONS } from "@/lib/permissions";
+import { PERMISSIONS, can, isAssignable, type Permission } from "@/lib/permissions";
+import { CheckToggle } from "@/components/app/check-toggle";
 import { useSnapshot } from "@/lib/store";
 import type { HelpItem } from "@/components/app/help-hint";
 import { PageHeader } from "@/components/app/page-header";
@@ -138,6 +139,13 @@ export function SettingsScreen() {
   const { C } = useSnapshot();
   const valuationId = useId();
   const profiles = PROFILES.filter((p) => PERMISSIONS.some((x) => x.profiles[p.key]));
+  const permissions = useConfig((state) => state.permissions);
+  const setPermission = useConfig((state) => state.setPermission);
+  const resetPermissions = useConfig((state) => state.resetPermissions);
+  const toggle = (permission: Permission, profile: Profile, allowed: boolean) => {
+    setPermission(permission.key, profile.key, allowed);
+    toast.success(`${profile.name} ${allowed ? "ya puede" : "ya no puede"}: ${permission.action.toLowerCase()}`);
+  };
 
   return (
     <>
@@ -178,7 +186,7 @@ export function SettingsScreen() {
           </p>
         </Section>
 
-        <Section title="Perfiles y permisos" note="Matriz propuesta. Falta que DIART confirme quién solicita, autoriza, surte y recibe.">
+        <Section title="Perfiles y permisos" note="Matriz propuesta. Falta que DIART confirme quién solicita, autoriza, surte y recibe. Marca o desmarca: cada pantalla la obedece al momento.">
           <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
             <table className="w-full text-left">
               <caption className="sr-only">Acciones que puede hacer cada perfil</caption>
@@ -197,22 +205,23 @@ export function SettingsScreen() {
               <tbody className="divide-y">
                 {PERMISSIONS.map((permission) => (
                   <tr key={permission.key}>
-                    <th scope="row" className="px-4 py-2.5 font-normal">
+                    <th scope="row" className="px-4 py-1.5 font-normal">
                       {permission.action}
+                      {permission.proposed && <span className="text-label text-muted-foreground"> · propuesta de la demo</span>}
                     </th>
                     {profiles.map((p) => {
-                      const value = permission.profiles[p.key];
+                      const scope = permission.profiles[p.key];
                       return (
-                        <td key={p.key} className="px-2 py-2.5 text-center">
-                          {value === true ? (
-                            <>
-                              <Check aria-hidden className="mx-auto size-4 text-primary" />
-                              <span className="sr-only">Sí</span>
-                            </>
-                          ) : value ? (
-                            <span className="text-label">{SCOPE[value]}</span>
+                        <td key={p.key} className="px-2 py-1.5 text-center">
+                          {permission.key === "reports" ? (
+                            <span className="text-label">{scope ? SCOPE[scope as keyof typeof SCOPE] : ""}</span>
+                          ) : isAssignable(p.key, permission) ? (
+                            <CheckToggle label={`${permission.action}: ${p.name}`} checked={can(p.key, permission.key, permissions)} onChange={(allowed) => toggle(permission, p, allowed)} className="mx-auto" />
                           ) : (
-                            <span className="sr-only">No</span>
+                            <span className="text-muted-foreground" title="Este perfil no tiene la pantalla donde se hace">
+                              <span aria-hidden>—</span>
+                              <span className="sr-only">No aplica</span>
+                            </span>
                           )}
                         </td>
                       );
@@ -224,17 +233,46 @@ export function SettingsScreen() {
           </div>
           <ul aria-label="Acciones que puede hacer cada perfil" className="divide-y overflow-hidden rounded-xl border bg-card md:hidden">
             {PERMISSIONS.map((permission) => (
-              <li key={permission.key} className="flex flex-col gap-0.5 px-4 py-3">
+              <li key={permission.key} className="flex flex-col gap-1 px-4 py-3">
                 <span className="font-medium">{permission.action}</span>
-                <span className="text-label text-pretty text-muted-foreground">
-                  {profiles
-                    .filter((p) => permission.profiles[p.key])
-                    .map((p) => (permission.profiles[p.key] === true ? p.name : `${p.name} (${SCOPE[permission.profiles[p.key] as keyof typeof SCOPE].toLowerCase()})`))
-                    .join(" · ")}
-                </span>
+                {permission.key === "reports" ? (
+                  <span className="text-label text-pretty text-muted-foreground">
+                    {profiles
+                      .filter((p) => permission.profiles[p.key])
+                      .map((p) => `${p.name} (${SCOPE[permission.profiles[p.key] as keyof typeof SCOPE].toLowerCase()})`)
+                      .join(" · ")}
+                  </span>
+                ) : (
+                  <span className="flex flex-col">
+                    {profiles
+                      .filter((p) => isAssignable(p.key, permission))
+                      .map((p) => (
+                        <span key={p.key} className="flex items-center gap-1">
+                          <CheckToggle label={`${permission.action}: ${p.name}`} checked={can(p.key, permission.key, permissions)} onChange={(allowed) => toggle(permission, p, allowed)} className="-ml-3" />
+                          <span aria-hidden>{p.name}</span>
+                        </span>
+                      ))}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p className="text-label text-pretty text-muted-foreground">La raya marca los perfiles que no tienen la pantalla donde se hace la acción. El alcance de los reportes no se cambia aquí.</p>
+            {Object.keys(permissions).length > 0 && (
+              <Button
+                variant="ghost"
+                size="lg"
+                className="-mr-3 text-muted-foreground md:h-9"
+                onClick={() => {
+                  resetPermissions();
+                  toast("Matriz de permisos restablecida a la propuesta");
+                }}
+              >
+                Restablecer la propuesta
+              </Button>
+            )}
+          </div>
         </Section>
 
         <Section title="Fecha de trabajo" note="Se fija en el día de la presentación a DIART. La historia simulada se acomoda sola alrededor de ella.">

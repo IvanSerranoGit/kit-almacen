@@ -101,7 +101,7 @@ for (const width of WIDTHS)
     await seen(page.getByRole("heading", { name: "Remisión por procedimiento", level: 1 }), `${tag}: Texcoco no ve «Remisión por procedimiento»`);
     await addItem(page);
     await seen(page.locator("[data-slot=pick-line]"), `${tag}: no se agregó el artículo a la remisión`);
-    await page.getByLabel("Folio del procedimiento").fill("HD-TEX-00999");
+    await page.getByLabel("Folio del procedimiento").fill("HD-SAT-00999");
     await checkLayout(page, `${tag} remisión`, mobile);
     await shot(page, `remision-${sfx}`);
     await go(page, "/servicio-leon/salidas/");
@@ -176,16 +176,16 @@ for (const [width, theme] of [
   await checkLayout(page, `${tag} cerrado`, mobile);
   await shot(page, `recorrido-cerrado-${width}-${theme}`);
 
-  // Remisión en Texcoco: descuenta y CEDIS la ve por reponer.
-  await go(page, "/almacen-texcoco/salidas/");
+  // Remisión en Satélite: descuenta y CEDIS la ve por reponer. (Texcoco arranca sin conexión desde el bloque 8.)
+  await go(page, "/almacen-satelite/salidas/");
   await page.getByRole("button", { name: "Registrar remisión" }).click();
   await seen(page.getByText("Escribe el folio del procedimiento."), `${tag}: la remisión vacía no marca errores`);
-  await page.getByLabel("Folio del procedimiento").fill("HD-TEX-00999");
+  await page.getByLabel("Folio del procedimiento").fill("HD-SAT-00999");
   await addItem(page);
   await page.getByRole("button", { name: "Registrar remisión" }).click();
   await toast("Remisión");
   await go(page, "/cedis/surtir/");
-  await seen(page.getByRole("list", { name: "Documentos por surtir" }).getByText(/HD-TEX-00999/), `${tag}: CEDIS no ve la remisión por reponer`);
+  await seen(page.getByRole("list", { name: "Documentos por surtir" }).getByText(/HD-SAT-00999/), `${tag}: CEDIS no ve la remisión por reponer`);
 
   // Traspaso León → Pachuca: Pachuca lo ve por recibir.
   await go(page, "/almacen-leon/traspasos/");

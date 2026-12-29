@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { CATALOG_STORAGE_KEY, useCatalogStore } from "@/lib/catalog-store";
 import { CONFIG_STORAGE_KEY, useConfig } from "@/lib/config-store";
+import { useConnection } from "@/lib/connection-store";
 import { STORAGE_KEY, useOperations } from "@/lib/store";
 
 /**
@@ -12,7 +13,7 @@ import { STORAGE_KEY, useOperations } from "@/lib/store";
  */
 export function StoreHydrator() {
   useEffect(() => {
-    void Promise.all([useOperations.persist.rehydrate(), useConfig.persist.rehydrate(), useCatalogStore.persist.rehydrate()]).finally(() => {
+    void Promise.all([useOperations.persist.rehydrate(), useConfig.persist.rehydrate(), useCatalogStore.persist.rehydrate(), useConnection.persist.rehydrate()]).finally(() => {
       delete document.documentElement.dataset.captures;
     });
   }, []);

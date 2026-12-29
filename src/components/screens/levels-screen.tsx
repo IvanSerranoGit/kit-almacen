@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Plus, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useCatalog } from "@/lib/catalog-store";
-import { useConfig } from "@/lib/config-store";
+import { useCan, useConfig } from "@/lib/config-store";
 import { ITEM_BY_REF, SITES, SITE_BY_KEY, type SiteKey } from "@/lib/engine";
 import { countOf, formatNumber } from "@/lib/format";
 import { screenHref, type Role } from "@/lib/navigation";
@@ -46,7 +46,7 @@ const GRID = "lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_5.5rem_5.5rem_5.5rem_5.5r
 const numberClass = cn(fieldClass, "w-full text-right lg:w-20");
 
 /** Un renglón editable: el nivel se guarda al salir del campo, si el máximo es mayor que el mínimo. */
-function LevelRow({ row, description }: { row: NeedRow; description: string }) {
+function LevelRow({ row, description, editable }: { row: NeedRow; description: string; editable: boolean }) {
   const setLevel = useConfig((state) => state.setLevel);
   const [min, setMin] = useState(String(row.min));
   const [max, setMax] = useState(String(row.max));
@@ -78,12 +78,12 @@ function LevelRow({ row, description }: { row: NeedRow; description: string }) {
         <label className="flex flex-col gap-1 lg:block">
           <span className="text-label text-muted-foreground lg:sr-only">Mínimo</span>
           <span className="sr-only"> de {name}</span>
-          <Input type="number" inputMode="numeric" min={1} value={min} aria-invalid={!valid || undefined} aria-describedby={valid ? undefined : errorId} onChange={(event) => setMin(event.currentTarget.value)} onBlur={commit} className={numberClass} />
+          <Input type="number" inputMode="numeric" min={1} disabled={!editable} value={min} aria-invalid={!valid || undefined} aria-describedby={valid ? undefined : errorId} onChange={(event) => setMin(event.currentTarget.value)} onBlur={commit} className={numberClass} />
         </label>
         <label className="flex flex-col gap-1 lg:block">
           <span className="text-label text-muted-foreground lg:sr-only">Máximo</span>
           <span className="sr-only"> de {name}</span>
-          <Input type="number" inputMode="numeric" min={2} value={max} aria-invalid={!valid || undefined} aria-describedby={valid ? undefined : errorId} onChange={(event) => setMax(event.currentTarget.value)} onBlur={commit} className={numberClass} />
+          <Input type="number" inputMode="numeric" min={2} disabled={!editable} value={max} aria-invalid={!valid || undefined} aria-describedby={valid ? undefined : errorId} onChange={(event) => setMax(event.currentTarget.value)} onBlur={commit} className={numberClass} />
         </label>
       </span>
       <span className="flex items-center justify-between gap-3 lg:contents">
@@ -109,6 +109,7 @@ function LevelRow({ row, description }: { row: NeedRow; description: string }) {
           <Button
             variant="ghost"
             size="icon-lg"
+            disabled={!editable}
             aria-label={`Quitar el nivel de ${name}`}
             className="-mr-2 text-muted-foreground"
             onClick={() => {
@@ -204,6 +205,7 @@ export function LevelsScreen({ role }: { role: Role }) {
   const [siteFilter, setSiteFilter] = useState<SiteFilter>("all");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [adding, setAdding] = useState(false);
+  const editable = useCan(role.profile, "levels");
 
   const levels = useMemo(() => mergeLevels(overrides), [overrides]);
   const all = useMemo(() => needRows(S, levels), [S, levels]);
@@ -227,10 +229,12 @@ export function LevelsScreen({ role }: { role: Role }) {
           </span>
         }
         action={
-          <Button size="lg" onClick={() => setAdding(true)}>
-            <Plus aria-hidden data-icon="inline-start" />
-            Agregar nivel
-          </Button>
+          editable ? (
+            <Button size="lg" onClick={() => setAdding(true)}>
+              <Plus aria-hidden data-icon="inline-start" />
+              Agregar nivel
+            </Button>
+          ) : undefined
         }
       />
 
@@ -261,7 +265,7 @@ export function LevelsScreen({ role }: { role: Role }) {
         <p aria-live="polite" className="text-label text-muted-foreground">
           {rows.length === all.length ? countOf(rows.length, "nivel", "niveles") : `${formatNumber(rows.length)} de ${formatNumber(all.length)} niveles`} · primero lo que está bajo mínimo
         </p>
-        {changed && (
+        {changed && editable && (
           <Button
             variant="ghost"
             size="lg"
@@ -292,7 +296,7 @@ export function LevelsScreen({ role }: { role: Role }) {
           </div>
           <ul aria-label="Mínimos y máximos" className="divide-y">
             {rows.map((row) => (
-              <LevelRow key={`${row.key}|${row.min}|${row.max}`} row={row} description={catalog.itemOf(row.ref).description} />
+              <LevelRow key={`${row.key}|${row.min}|${row.max}`} row={row} description={catalog.itemOf(row.ref).description} editable={editable} />
             ))}
           </ul>
         </div>

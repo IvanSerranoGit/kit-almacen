@@ -31,6 +31,7 @@ export const OPEN_ITEMS: OpenItem[] = [
   { topic: "Recepción de compra", missing: "Si una orden puede llegar en varias entregas o con varios lotes por renglón", owner: "DIART y Compras", provisional: "Una recepción cierra la orden, con un lote por renglón", where: "Compras" },
   { topic: "Faltantes de las sedes", missing: "Si lo que baja del mínimo en una sede se compra directo o lo repone CEDIS", owner: "DIART y Compras", provisional: "Lo repone CEDIS; solo se compra lo que falta en CEDIS", where: "Mínimos y máximos" },
   { topic: "Quién fija mínimos y máximos", missing: "Qué perfiles pueden editar los niveles", owner: "DIART", provisional: "Compras y Gerencia de almacén", where: "Mínimos y máximos" },
+  { topic: "Trabajo sin conexión", missing: "Qué se puede capturar sin internet y qué pasa si la existencia cambió al reconectar", owner: "DIART", provisional: "Todo se captura en el dispositivo y se envía al reconectar; lo que ya no procede se descarta con aviso", where: "Estado de conexión" },
   { topic: "Exportación a ALPHA", missing: "Qué hojas y columnas necesita la automatización de ALPHA", owner: "DIART y Castelec", provisional: "Excel neutro de 11 hojas y TXT de conteo por lote", where: "Exportar a ALPHA" },
   { topic: "Operación sin internet", missing: "Captura sin conexión o sincronización posterior", owner: "DIART y diseño", provisional: "Cola local simulada", where: "Barra superior" },
   { topic: "Fecha de trabajo", missing: "El día de la presentación", owner: "Equipo", provisional: "28 de diciembre de 2026", where: "Datos simulados" },
