@@ -1,10 +1,14 @@
 "use client";
 
-import { ArrowDown } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ArrowDown, ArrowRight, Check } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useConfig } from "@/lib/config-store";
 import { BRANCHES, FAMILIES, ITEMS, SITES, TODAY } from "@/lib/engine";
 import { formatDay, formatNumber } from "@/lib/format";
-import { BLOCKS, PROFILES } from "@/lib/navigation";
+import { PROFILES, ROLE_BY_KEY, findScreen, screenHref } from "@/lib/navigation";
+import { TOUR } from "@/lib/tour";
 import { OPEN_ITEMS } from "@/lib/open-items";
 import { useSnapshot } from "@/lib/store";
 import { useUi } from "@/lib/ui-store";
@@ -25,9 +29,6 @@ const GLOSSARY: [term: string, text: string][] = [
   ["Ajuste autorizado", "Ninguna diferencia, baja o carga inicial cambia la existencia hasta que el rol autorizador la aprueba."],
   ["Piezas primero", "Todas las pantallas operativas hablan en piezas. El valor económico es una segunda capa que se muestra solo si se pide."],
 ];
-
-/** Último bloque terminado. */
-const BUILT = 8;
 
 const STATES: [status: StatusKey, text: string][] = [
   ["registrado", "Requerimiento capturado, por autorizar."],
@@ -58,6 +59,9 @@ export function GuideSheet() {
   const setOpen = useUi((state) => state.setGuideOpen);
   const config = useConfig((state) => state.config);
   const { S } = useSnapshot();
+  const pathname = usePathname();
+  const tourDone = useUi((state) => state.tourDone);
+  const markTour = useUi((state) => state.markTour);
   const names = (flow: string) => BRANCHES.filter((s) => config.sites[s.key].flow === flow).map((s) => s.shortName).join(", ") || "Ninguna";
 
   const network: [title: string, text: string][] = [
@@ -74,14 +78,61 @@ export function GuideSheet() {
           <SheetTitle className="text-lg font-semibold">Guía de la demo</SheetTitle>
           <SheetDescription>Qué muestra, qué falta confirmar con DIART y qué significa cada concepto.</SheetDescription>
         </SheetHeader>
-        <Tabs defaultValue="demo" className="min-h-0 flex-1 gap-0">
+        <Tabs defaultValue="recorrido" className="min-h-0 flex-1 gap-0">
           <div className="border-b px-5 py-3">
             <TabsList className="h-auto! w-full">
+              <TabsTrigger value="recorrido" className="min-h-11 md:min-h-9">Recorrido</TabsTrigger>
               <TabsTrigger value="demo" className="min-h-11 md:min-h-9">La demo</TabsTrigger>
               <TabsTrigger value="confirmar" className="min-h-11 md:min-h-9">Por confirmar</TabsTrigger>
               <TabsTrigger value="conceptos" className="min-h-11 md:min-h-9">Conceptos</TabsTrigger>
             </TabsList>
           </div>
+
+          <TabsContent value="recorrido" className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5">
+            <p className="text-pretty text-muted-foreground">Once pasos para presentar la demo de punta a punta. Cada uno te lleva al perfil y a la pantalla donde se hace; lo que captures se puede deshacer.</p>
+            <ol aria-label="Recorrido de la demo" className="divide-y overflow-hidden rounded-xl border bg-card">
+              {TOUR.map((step, index) => {
+                const role = ROLE_BY_KEY[step.role];
+                const href = screenHref(step.role, step.screen);
+                const here = pathname === href;
+                const done = tourDone.includes(index);
+                return (
+                  <li key={step.title} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 px-4 py-3.5">
+                    <span aria-hidden className={cn("mt-0.5 grid size-7 place-items-center rounded-4xl border text-label font-medium", done ? "border-primary bg-primary text-primary-foreground" : here ? "border-primary text-primary" : "border-input text-muted-foreground")}>
+                      {done ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="font-medium">
+                        <span className="sr-only">
+                          Paso {index + 1}
+                          {done ? ", ya abierto" : ""}:{" "}
+                        </span>
+                        {step.title}
+                      </span>
+                      <span className="text-label text-muted-foreground">
+                        {role.title} · {findScreen(role, step.screen, config)?.label}
+                      </span>
+                      <span className="text-pretty">{step.action}</span>
+                      <span className="text-label text-pretty text-muted-foreground">{step.shows}</span>
+                      <Link
+                        href={href}
+                        aria-current={here ? "page" : undefined}
+                        onClick={() => {
+                          markTour(index);
+                          setOpen(false);
+                        }}
+                        className="mt-1 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+                      >
+                        {here ? "Seguir en esta pantalla" : `Ir al paso ${index + 1}`}
+                        <ArrowRight aria-hidden className="size-4" />
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="text-label text-pretty text-muted-foreground">Para empezar de cero, usa «Restablecer la demo» en el selector de perfil.</p>
+          </TabsContent>
 
           <TabsContent value="demo" className="flex min-h-0 flex-col gap-7 overflow-y-auto p-5">
             <Section title="Qué es">
@@ -133,23 +184,6 @@ export function GuideSheet() {
                 ))}
               </ul>
               <p className="text-label text-pretty text-muted-foreground">Se cambia de perfil y de sede desde el selector de arriba a la izquierda, o con la búsqueda.</p>
-            </Section>
-
-            <Section title="Avance de la construcción">
-              <ol className="divide-y overflow-hidden rounded-xl border bg-card">
-                <li className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <span>1 · Datos maestros, motor, perfiles y sedes</span>
-                  <StatusBadge status="surtido" label="Listo" />
-                </li>
-                {Object.entries(BLOCKS).map(([block, name]) => (
-                  <li key={block} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                    <span>
-                      {block} · {name}
-                    </span>
-                    {Number(block) <= BUILT ? <StatusBadge status="surtido" label="Listo" /> : <span className="shrink-0 text-label text-muted-foreground">Por construir</span>}
-                  </li>
-                ))}
-              </ol>
             </Section>
           </TabsContent>
 

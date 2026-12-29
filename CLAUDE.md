@@ -57,6 +57,7 @@ src/
   lib/navigation.ts  perfiles, sedes, espacios y pantallas de cada uno
   lib/permissions.ts matriz de permisos propuesta, editable en Configuración
   lib/connection-store.ts  estado de conexión por espacio y cola de lo capturado sin conexión (persist)
+  lib/tour.ts        recorrido de presentación de 11 pasos
   lib/open-items.ts  pendientes de DIART y su valor provisional
   lib/format.ts      fechas, moneda, plurales y unidades
   app/(app)/[rol]/...   rutas por espacio (perfil + sede) y pantalla

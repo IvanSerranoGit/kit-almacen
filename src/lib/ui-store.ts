@@ -8,13 +8,18 @@ interface UiState {
   resetOpen: boolean;
   /** «Mostrar valor» en existencias y catálogo: apagado por defecto, cantidades primero. */
   showValue: boolean;
+  /** Pasos del recorrido ya abiertos en esta visita. */
+  tourDone: number[];
+  markTour(step: number): void;
   setCommandOpen(open: boolean): void;
   setGuideOpen(open: boolean): void;
   setResetOpen(open: boolean): void;
   setShowValue(show: boolean): void;
 }
 
-export const useUi = create<UiState>((set) => ({
+export const useUi = create<UiState>((set, get) => ({
+  tourDone: [],
+  markTour: (step) => set({ tourDone: get().tourDone.includes(step) ? get().tourDone : [...get().tourDone, step] }),
   commandOpen: false,
   guideOpen: false,
   resetOpen: false,

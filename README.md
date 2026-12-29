@@ -38,7 +38,7 @@ node qa/servidor.mjs   # http://127.0.0.1:4173
 
 ## Cómo presentarla
 
-El recorrido guiado de 11 pasos se construye en el bloque 9. Por ahora: abre Gerencia › Inicio, entra a una sede desde «Estado por sede», cambia de perfil con el selector de arriba a la izquierda y muestra en Sedes y Configuración cómo se cambia lo que DIART todavía no confirma. La guía («?») lista esos pendientes. Para la importación: CEDIS › Importar desde Excel › «Usar el inventario corto de ejemplo»; para el volumen, Gerencia › Importar › Catálogo de artículos › «Probar con 10,000 referencias».
+Abre la guía con «?» en cualquier pantalla: la pestaña «Recorrido» trae los 11 pasos de la presentación y cada uno lleva al perfil y a la pantalla donde se hace. `node qa/bloque-9.mjs` lo recorre completo de forma automática.
 
 ## Estructura
 

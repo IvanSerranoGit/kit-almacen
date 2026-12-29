@@ -136,7 +136,9 @@ Hoy CEDIS tiene una requisición de compra abierta, sin orden, con 4 artículos 
 
 ## 8. Guía y recorrido
 
-La guía («?») explica la demo, la red, los perfiles, el avance por bloques, los pendientes de DIART y los conceptos. El recorrido de presentación de 11 pasos se construye en el bloque 9.
+La guía («?») abre en el **recorrido de presentación de 11 pasos** (`lib/tour.ts`): cada paso dice qué hacer y qué demuestra, lleva al perfil y a la pantalla donde se hace, y queda marcado al abrirlo. Las otras pestañas explican la demo, la red, los perfiles, los pendientes de DIART y los conceptos.
+
+El reporte de movimientos se puede acotar a una referencia o a un lote (kardex por referencia o lote).
 
 ## 9. Escenario esperado en la fecha de trabajo (semilla 7, sin capturas)
 

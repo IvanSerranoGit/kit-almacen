@@ -29,6 +29,8 @@ export interface ReportFilters {
   site: SiteKey | null;
   family: FamilyKey | "all";
   period: PeriodKey;
+  /** Solo en movimientos: kardex de una referencia o de un lote. */
+  query?: string;
 }
 
 /** `date` guarda el día de la simulación; `money`, pesos. */
@@ -135,7 +137,8 @@ export function buildReport(key: ReportKey, S: SimState, C: Calc, filters: Repor
       };
     }
     case "movimientos": {
-      const movements = S.movements.filter((m) => m.day > since && inSite(m.site) && inFamily(m.ref));
+      const text = (filters.query ?? "").trim().toUpperCase();
+      const movements = S.movements.filter((m) => m.day > since && inSite(m.site) && inFamily(m.ref) && (!text || m.ref.includes(text) || m.lot.includes(text)));
       const rows = [...movements].sort((a, b) => b.day - a.day || b.minute - a.minute || b.id - a.id);
       const inbound = movements.filter((m) => INBOUND.includes(m.type)).reduce((t, m) => t + m.qty, 0);
       const outbound = movements.reduce((t, m) => t + m.qty, 0) - inbound;

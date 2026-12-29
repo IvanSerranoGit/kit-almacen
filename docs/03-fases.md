@@ -24,8 +24,8 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 | 5 · Inventarios y ajustes | Carga inicial, calendario de conteos, conteo por lote, solicitudes de ajuste, bajas, cola de autorización | Terminado |
 | 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Terminado |
 | 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Terminado |
-| 8 · Conectividad y permisos | Estado de conexión, «Simular sin conexión», cola y sincronización; matriz de permisos aplicada pantalla por pantalla | Terminado, en revisión |
-| 9 · Recorrido, QA final y publicación | Guía y recorrido de 11 pasos, prueba de punta a punta, Lighthouse, publicación | Por construir |
+| 8 · Conectividad y permisos | Estado de conexión, «Simular sin conexión», cola y sincronización; matriz de permisos aplicada pantalla por pantalla | Terminado |
+| 9 · Recorrido, QA final y publicación | Guía y recorrido de 11 pasos, prueba de punta a punta, Lighthouse, publicación | Terminado, en revisión |
 
 ## Criterios de aceptación del bloque 1
 
@@ -113,3 +113,12 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 - La matriz de permisos es un dato editable en Configuración; cada pantalla la obedece al momento.
 - Sin su permiso, una pantalla de captura sale del menú y, si se abre por su liga, explica por qué no se puede usar.
 - Un permiso solo se puede dar a un perfil que tenga la pantalla donde se hace.
+
+## Criterios de aceptación del bloque 9
+
+- La guía abre en el recorrido de 11 pasos, en el orden de `docs/05-indicaciones-diart.md`; cada paso lleva a su perfil y pantalla.
+- Prueba de punta a punta (`qa/bloque-9.mjs`) a 1440 y 390 px: sigue los 11 pasos desde la guía, sin recargar, y captura en cada uno.
+- El reporte de movimientos filtra por referencia o lote.
+- Los QA de los bloques 1 a 8 siguen sin problemas.
+- Lighthouse en móvil sobre el link público: rendimiento de 90 o más y accesibilidad de 100.
+- Publicado en `desarrollo` y verificado en Vercel.

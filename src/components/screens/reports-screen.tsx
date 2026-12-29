@@ -17,7 +17,7 @@ import { useQuery, withQuery } from "@/lib/use-query";
 import { cn } from "@/lib/utils";
 import { BarListChart } from "@/components/app/bar-list-chart";
 import { EmptyState } from "@/components/app/empty-state";
-import { FilterBar, FilterSelect } from "@/components/app/filters";
+import { FilterBar, FilterInput, FilterSelect } from "@/components/app/filters";
 import type { HelpItem } from "@/components/app/help-hint";
 import { KpiRow, KpiStat } from "@/components/app/kpi-stat";
 import { PageHeader } from "@/components/app/page-header";
@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 
 const HELP: HelpItem[] = [
   ["Seis reportes", "Existencias, caducidades, movimientos, traspasos, consumos y valor económico."],
-  ["Filtros", "Sede y almacén, familia y periodo. Existencias, caducidades y valor son al corte de hoy: el periodo no aplica."],
+  ["Filtros", "Sede y almacén, familia y periodo; en movimientos, también referencia o lote. Existencias, caducidades y valor son al corte de hoy: el periodo no aplica."],
   ["Excel", "Cada reporte se descarga con todas sus columnas y una hoja con los filtros usados."],
   ["Valor", "Solo el reporte de valor económico habla en pesos, con el método de valuación de Configuración."],
 ];
@@ -57,12 +57,13 @@ export function ReportsScreen({ role }: { role: Role }) {
   const [siteFilter, setSiteFilter] = useState<SiteFilter>("all");
   const [family, setFamily] = useState<FamilyFilter>("all");
   const [period, setPeriod] = useState<PeriodKey>("30");
+  const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const site = siteOf(role, siteFilter);
 
   const data = useMemo(
-    () => buildReport(key, S, C, { site, family, period }, { describe: (ref) => catalog.itemOf(ref).description, familyOf: (ref) => catalog.itemOf(ref).family, ranges: config.expiryRanges }),
-    [key, S, C, site, family, period, catalog, config],
+    () => buildReport(key, S, C, { site, family, period, query: search }, { describe: (ref) => catalog.itemOf(ref).description, familyOf: (ref) => catalog.itemOf(ref).family, ranges: config.expiryRanges }),
+    [key, S, C, site, family, period, search, catalog, config],
   );
   const periodLabel = report.usesPeriod ? PERIOD_OPTIONS.find((p) => p.value === period)!.label : `Al corte del ${formatDay(TODAY, "medium")}`;
 
@@ -76,6 +77,7 @@ export function ReportsScreen({ role }: { role: Role }) {
           ["Sede y almacén", scopeName(site)],
           ["Familia", FAMILY_OPTIONS.find((f) => f.value === family)!.label],
           ["Periodo", periodLabel],
+          ...(key === "movimientos" && search.trim() ? ([["Referencia o lote", search.trim().toUpperCase()]] as [string, string][]) : []),
           ...(key === "valor" ? ([["Método de valuación", `${VALUATION_LABEL[config.valuation]} (por confirmar)`]] as [string, string][]) : []),
           ["Generado", `${formatDay(TODAY, "long")} · ${role.person}`],
           ["Nota", "Datos de ejemplo de la demo"],
@@ -124,6 +126,7 @@ export function ReportsScreen({ role }: { role: Role }) {
       </nav>
 
       <FilterBar label="Filtros del reporte">
+        {key === "movimientos" && <FilterInput label="Referencia o lote" type="search" placeholder="SLF-30-18 o un lote…" value={search} onChange={setSearch} wrapperClassName="col-span-2 md:w-56" className="h-11 md:h-9" />}
         {network && <FilterSelect label="Sede y almacén" value={siteFilter} onChange={setSiteFilter} options={SITE_OPTIONS} className="col-span-2 md:w-52" />}
         <FilterSelect label="Familia" value={family} onChange={setFamily} options={FAMILY_OPTIONS} className={report.usesPeriod ? "md:w-52" : "col-span-2 md:w-52"} />
         {report.usesPeriod && <FilterSelect label="Periodo" value={period} onChange={setPeriod} options={PERIOD_OPTIONS} className="md:w-44" />}
@@ -176,6 +179,7 @@ export function ReportsScreen({ role }: { role: Role }) {
                   setSiteFilter("all");
                   setFamily("all");
                   setPeriod("all");
+                  setSearch("");
                 }}
               >
                 Quitar filtros

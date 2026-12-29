@@ -54,6 +54,12 @@ describe("reportes", () => {
     const week = report("movimientos", { period: "7" });
     expect(week.rows).toHaveLength(S.movements.filter((m) => m.day > TODAY - 7).length);
     expect(week.rows.length).toBeLessThan(data.rows.length);
+    // Kardex de una referencia o de un lote.
+    const sample = S.movements[S.movements.length - 1];
+    const byRef = report("movimientos", { query: sample.ref.toLowerCase() });
+    expect(byRef.rows).toHaveLength(S.movements.filter((m) => m.ref.includes(sample.ref) || m.lot.includes(sample.ref)).length);
+    const byLot = report("movimientos", { query: sample.lot });
+    expect(new Set(column(byLot, "lote"))).toEqual(new Set([sample.lot]));
   });
 
   it("traspasos cuenta en tránsito, recibidas y con diferencia", () => {
