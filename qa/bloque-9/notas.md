@@ -32,3 +32,15 @@
 ## Capturas
 
 `guia-recorrido-*`, `reporte-kardex-*`, `paso-01` a `paso-11` (1440 claro y 390 oscuro) y `guia-completa-*`.
+
+## Lighthouse 13.9 en móvil, sobre https://almacenes-demo.vercel.app
+
+| Pantalla | Rendimiento | Accesibilidad | Buenas prácticas | LCP | TBT | CLS |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gerencia › Inicio | 97 | 100 | 100 | 1.1 s | 200 ms | 0 |
+| León › Recibir | 96 | 100 | 100 | 1.1 s | 230 ms | 0 |
+| Gerencia › Reportes | 97 | 100 | 100 | 1.0 s | 200 ms | 0 |
+
+La primera medición del Inicio de Gerencia, recién desplegado y en frío, dio 84 (LCP 3.6 s); repetida dos veces dio 97.
+
+Lighthouse marcó el contador de caducidades de la barra superior: mostraba «7» y su nombre accesible no incluía el número. Ahora dice «Caducidades: 7 por atender, 1 lote vencido y 6 lotes vencen en 30 días o menos».

@@ -83,7 +83,7 @@ for (const width of WIDTHS)
     const mobile = width < 768;
     const counter = page.locator("[data-slot=expiry-counter]");
     const label = (await counter.getAttribute("aria-label")) ?? "";
-    expect(label === "Caducidades: 1 lote vencido y 6 lotes vencen en 30 días o menos", `${tag}: contador inesperado: ${label}`);
+    expect(label === "Caducidades: 7 por atender, 1 lote vencido y 6 lotes vencen en 30 días o menos", `${tag}: contador inesperado: ${label}`);
     expect((await counter.innerText()).trim() === "7", `${tag}: el contador no dice 7`);
     await checkLayout(page, `${tag} barra`, mobile);
     await counter.click();
