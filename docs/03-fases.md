@@ -25,7 +25,7 @@ En todos los bloques: lo «Por confirmar» es configurable; las pantallas del al
 | 6 · Reportes | Los 6 reportes con filtros y Excel; exportación a ALPHA adaptada | Terminado |
 | 7 · Compras (etapa 2) | Requisición, orden con folio de ALPHA, recepción de compra, mínimos y máximos editables, necesidades de compra | Terminado |
 | 8 · Conectividad y permisos | Estado de conexión, «Simular sin conexión», cola y sincronización; matriz de permisos aplicada pantalla por pantalla | Terminado |
-| 9 · Recorrido, QA final y publicación | Guía y recorrido de 11 pasos, prueba de punta a punta, Lighthouse, publicación | Terminado, en revisión |
+| 9 · Recorrido, QA final y publicación | Guía y recorrido de 11 pasos, prueba de punta a punta, Lighthouse, publicación | Terminado |
 
 ## Criterios de aceptación del bloque 1
 
